@@ -1,0 +1,71 @@
+:root {
+  /* ==========================================================================
+     BLUE SLATE & SAGE — Exact Design System Tokens
+     ========================================================================== */
+  --bg-main: #F6F9FC;
+  --surface-main: #FFFFFF;
+  --surface-secondary: #EDF2F7;
+  --powder-blue: #DCE9F3;
+  --primary-blue: #587B96;
+  --deep-slate: #354B5D;
+  --text-main: #293B4C;
+  --text-secondary: #788A99;
+  --border: #E4EAF0;
+
+  /* Forest Green Accents */
+  --green-bg-soft: #EDF4EC;
+  --sage-light: #C7D9C4;
+  --forest-green: #78977B;
+  --deep-green: #46664D;
+
+  /* Derived Subtle States (harmonized with Blue Slate & Sage) */
+  --primary-blue-hover: #4A6C86;
+  --powder-blue-soft: #EBF3F9;
+  --powder-blue-border: #C4D8E8;
+  --surface-hover: #F2F6FA;
+  --danger-text: #B44141;
+  --danger-bg: #FDF2F2;
+  --danger-border: #F3D4D4;
+  --warning-text: #8A6116;
+  --warning-bg: #FDF7EA;
+
+  /* Typography */
+  --font-heading: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-emoji: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Android Emoji', sans-serif;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-pill: 9999px;
+
+  /* Restrained Elevation */
+  --shadow-xs: 0 1px 2px rgba(41, 59, 76, 0.04);
+  --shadow-sm: 0 2px 8px rgba(41, 59, 76, 0.06);
+  --shadow-md: 0 8px 24px rgba(41, 59, 76, 0.08);
+  --shadow-lg: 0 16px 40px rgba(41, 59, 76, 0.12);
+
+  /* Layout & Safe Areas */
+  --sidebar-width: 340px;
+  --header-height: 68px;
+  --mobile-nav-height: 62px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --vvh: 100dvh;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 150ms var(--ease-out);
+  --transition-base: 220ms var(--ease-out);
+
+  /* Z-index Scale */
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-popover: 60;
+  --z-drawer: 80;
+  --z-modal: 100;
+  --z-toast: 120;
+}

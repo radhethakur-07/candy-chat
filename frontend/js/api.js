@@ -1,0 +1,123 @@
+import { getBackendUrl } from './config.js';
+import { state } from './state.js';
+
+export class ApiError extends Error {
+  constructor(message, status = 0, data = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.data = data;
+  }
+}
+
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(fn) {
+  unauthorizedHandler = fn;
+}
+
+async function request(path, options = {}) {
+  const { method = 'GET', body = null, auth = true, timeoutMs = 60000 } = options;
+  const url = `${getBackendUrl()}${path}`;
+  const headers = { Accept: 'application/json' };
+
+  if (body !== null) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (auth && state.token) {
+    headers.Authorization = `Bearer ${state.token}`;
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(url, {
+      method,
+      headers,
+      body: body !== null ? JSON.stringify(body) : undefined,
+      signal: controller.signal
+    });
+
+    const text = await response.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = { message: text };
+    }
+
+    if (!response.ok) {
+      const msg = data?.message || data?.error || `Request failed (${response.status})`;
+      if (response.status === 401 && auth && typeof unauthorizedHandler === 'function') {
+        unauthorizedHandler(msg);
+      }
+      throw new ApiError(msg, response.status, data);
+    }
+
+    return data;
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if (err?.name === 'AbortError') {
+      throw new ApiError('Request timed out. The server may still be waking up.', 408);
+    }
+    throw new ApiError('Unable to reach the Candy Chat server. Check your connection.', 0);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export const authApi = {
+  login: (email, password) =>
+    request('/api/auth/login', { method: 'POST', body: { email, password }, auth: false }),
+  signup: (email, password, name) =>
+    request('/api/auth/signup', { method: 'POST', body: { email, password, name }, auth: false }),
+  verifyOtp: (email, otp) =>
+    request('/api/auth/verify-otp', { method: 'POST', body: { email, otp }, auth: false }),
+  getMe: () =>
+    request('/api/auth/me', { method: 'GET', auth: true })
+};
+
+export const usersApi = {
+  getProfile: (email) =>
+    request(`/api/users/${encodeURIComponent(email)}`, { method: 'GET', auth: true }),
+  sendRequest: (myEmail, targetEmail) =>
+    request('/api/users/request', { method: 'POST', body: { myEmail, targetEmail }, auth: true }),
+  acceptRequest: (myEmail, requesterEmail) =>
+    request('/api/users/accept', { method: 'POST', body: { myEmail, requesterEmail }, auth: true }),
+  declineRequest: (myEmail, requesterEmail) =>
+    request('/api/users/decline', { method: 'POST', body: { myEmail, requesterEmail }, auth: true }),
+  updateProfile: (email, name, avatar) =>
+    request('/api/users/update', { method: 'PUT', body: { email, name, avatar }, auth: true })
+};
+
+export const messagesApi = {
+  getHistory: (chatId) =>
+    request(`/api/messages/${encodeURIComponent(chatId)}`, { method: 'GET', auth: true })
+};
+
+export const aiApi = {
+  getStatus: () =>
+    request('/api/ai/status', { method: 'GET', auth: true }),
+  translate: ({ chatId, messageId, text, targetLanguage }) =>
+    request('/api/ai/translate', {
+      method: 'POST',
+      body: { chatId, messageId, text, targetLanguage },
+      auth: true,
+      timeoutMs: 45000
+    }),
+  summarize: ({ chatId, limit = 120 }) =>
+    request('/api/ai/summarize', {
+      method: 'POST',
+      body: { chatId, limit },
+      auth: true,
+      timeoutMs: 60000
+    }),
+  smartReply: ({ chatId }) =>
+    request('/api/ai/smart-reply', {
+      method: 'POST',
+      body: { chatId },
+      auth: true,
+      timeoutMs: 45000
+    })
+};

@@ -1,0 +1,300 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+require('dotenv').config();
+const http = require('http');
+const { Server } = require('socket.io');
+
+// Models, Middleware & Routes
+const Message = require('./models/Message');
+const authRoutes = require('./routes/authRoutes');
+const userRoutes = require('./routes/userRoutes');
+const aiRoutes = require('./routes/aiRoutes');
+const {
+    resolveUserFromToken,
+    canAccessChat,
+    authenticateToken,
+    authorizeChatAccess
+} = require('./middleware/authMiddleware');
+
+const app = express();
+app.disable('x-powered-by');
+const server = http.createServer(app);
+
+// --- 1. Socket.io Setup ---
+const corsOrigins = process.env.FRONTEND_URL
+    ? process.env.FRONTEND_URL.split(',').map((o) => o.trim()).filter(Boolean)
+    : '*';
+
+const io = new Server(server, {
+    cors: {
+        origin: corsOrigins,
+        methods: ['GET', 'POST', 'PUT', 'DELETE'],
+        credentials: true
+    },
+    maxHttpBufferSize: 5e7 // 50 MB limit for images/files
+});
+app.set('io', io);
+
+// --- 2. Security & Middleware ---
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+});
+
+app.use(cors({
+    origin: corsOrigins,
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    credentials: true
+}));
+app.use(express.json({ limit: '10mb' }));
+
+// --- 3. Health Check Route ---
+app.get('/', (req, res) => {
+    res.send('Candy Chat Backend is Running Successfully! 🚀');
+});
+
+// --- 4. API Routes ---
+app.use('/api/users', userRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/ai', aiRoutes);
+
+// --- 4b. Debug: Test Brevo Email (preserved) ---
+app.get('/api/test-email', async (req, res) => {
+    const toEmail = req.query.to;
+    if (!toEmail) return res.status(400).json({ message: 'Provide ?to=email param' });
+    if (!process.env.BREVO_API_KEY) {
+        return res.status(503).json({ success: false, message: 'BREVO_API_KEY is not configured.' });
+    }
+
+    try {
+        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST',
+            headers: {
+                accept: 'application/json',
+                'api-key': process.env.BREVO_API_KEY,
+                'content-type': 'application/json'
+            },
+            body: JSON.stringify({
+                sender: { name: 'Candy Chat Test', email: process.env.EMAIL_USER || 'harikrdbg121@gmail.com' },
+                to: [{ email: toEmail }],
+                subject: 'Candy Chat — Test Email',
+                htmlContent: '<h2>✅ Brevo API is working!</h2><p>Your OTP emails should work fine now.</p>'
+            })
+        });
+
+        const responseText = await response.text();
+        let parsed;
+        try { parsed = JSON.parse(responseText); } catch { parsed = responseText; }
+
+        if (!response.ok) {
+            return res.status(response.status).json({
+                success: false,
+                brevoStatus: response.status,
+                brevoResponse: parsed
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: `Test email sent to ${toEmail}! Check your inbox.`,
+            brevoStatus: response.status,
+            brevoResponse: parsed
+        });
+    } catch (err) {
+        console.error('❌ Test Email Error:', err.message);
+        return res.status(500).json({ success: false, error: 'Failed to send test email.' });
+    }
+});
+
+// --- 5. Message History API (Protected & Authorized) ---
+app.get('/api/messages/:chatId', authenticateToken, authorizeChatAccess, async (req, res) => {
+    try {
+        const messages = await Message.find({ chatId: req.params.chatId }).sort({ createdAt: 1, _id: 1 });
+        res.status(200).json(messages);
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to fetch messages' });
+    }
+});
+
+// --- 6. Socket.io Authentication & Presence ---
+const onlineSocketCounts = new Map(); // userId -> active socket count
+
+function getOnlineUserIds() {
+    return Array.from(onlineSocketCounts.keys());
+}
+
+io.use(async (socket, next) => {
+    try {
+        const token =
+            socket.handshake.auth?.token ||
+            (socket.handshake.headers?.authorization || '').replace(/^Bearer\s+/i, '');
+        const user = await resolveUserFromToken(token);
+        if (!user) {
+            return next(new Error('Unauthorized socket connection'));
+        }
+        socket.user = user;
+        return next();
+    } catch {
+        return next(new Error('Unauthorized socket connection'));
+    }
+});
+
+function emitToChatParticipants(chatId, eventName, payload, excludeSocket = null) {
+    if (chatId === 'global') {
+        if (excludeSocket) {
+            excludeSocket.broadcast.to('global').emit(eventName, payload);
+        } else {
+            io.to('global').emit(eventName, payload);
+        }
+        return;
+    }
+
+    const parts = chatId.split('_');
+    for (const participantId of parts) {
+        if (excludeSocket) {
+            excludeSocket.to(`user:${participantId}`).emit(eventName, payload);
+        } else {
+            io.to(`user:${participantId}`).emit(eventName, payload);
+        }
+    }
+}
+
+io.on('connection', (socket) => {
+    const userId = socket.user.id;
+    console.log('🔥 A User Connected:', socket.id, socket.user.email);
+
+    socket.join('global');
+    socket.join(`user:${userId}`);
+
+    onlineSocketCounts.set(userId, (onlineSocketCounts.get(userId) || 0) + 1);
+    io.emit('online_users', getOnlineUserIds());
+
+    socket.on('join_room', (roomId) => {
+        if (canAccessChat(userId, roomId)) {
+            socket.join(roomId);
+        }
+    });
+
+    socket.on('send_message', async (data, ack) => {
+        try {
+            if (!data || typeof data !== 'object') {
+                if (typeof ack === 'function') ack({ ok: false, message: 'Invalid message payload.' });
+                return;
+            }
+            const chatId = typeof data.chatId === 'string' ? data.chatId.trim() : '';
+            if (!canAccessChat(userId, chatId)) {
+                if (typeof ack === 'function') ack({ ok: false, message: 'Unauthorized conversation.' });
+                return;
+            }
+
+            const text = typeof data.text === 'string' ? data.text.slice(0, 5000) : '';
+            const attachment = typeof data.attachment === 'string' ? data.attachment : null;
+            if (!text.trim() && !attachment) {
+                if (typeof ack === 'function') ack({ ok: false, message: 'Message cannot be empty.' });
+                return;
+            }
+
+            const messagePayload = {
+                id: typeof data.id === 'string' && data.id.trim() ? data.id.trim() : Date.now().toString(),
+                chatId,
+                text,
+                sender: 'other',
+                senderId: userId,
+                senderEmail: socket.user.email,
+                senderName: typeof data.senderName === 'string' && data.senderName.trim()
+                    ? data.senderName.trim().slice(0, 60)
+                    : socket.user.name,
+                time: typeof data.time === 'string' && data.time.trim()
+                    ? data.time.trim()
+                    : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                avatar: typeof data.avatar === 'string' ? data.avatar : socket.user.avatar || '',
+                attachment,
+                attachmentType: typeof data.attachmentType === 'string' ? data.attachmentType : null,
+                fileName: typeof data.fileName === 'string' ? data.fileName.slice(0, 200) : null
+            };
+
+            const newMessage = new Message(messagePayload);
+            await newMessage.save();
+
+            emitToChatParticipants(chatId, 'receive_message', messagePayload, socket);
+            if (typeof ack === 'function') ack({ ok: true, message: messagePayload });
+        } catch (error) {
+            console.log('Socket Send Error:', error);
+            if (typeof ack === 'function') ack({ ok: false, message: 'Failed to send message.' });
+        }
+    });
+
+    socket.on('delete_message', async (messageId) => {
+        try {
+            if (!messageId || typeof messageId !== 'string') return;
+            const msg = await Message.findOne({ id: messageId });
+            if (!msg) return;
+            if (!canAccessChat(userId, msg.chatId)) return;
+
+            // Only allow message owner (or any participant for legacy messages lacking senderId) to delete
+            if (msg.senderId && msg.senderId !== userId) return;
+
+            await Message.deleteOne({ _id: msg._id });
+            emitToChatParticipants(msg.chatId, 'message_deleted', { id: messageId, chatId: msg.chatId });
+        } catch (error) {
+            console.log('Socket Delete Error:', error);
+        }
+    });
+
+    socket.on('typing', (roomId) => {
+        if (!canAccessChat(userId, roomId)) return;
+        emitToChatParticipants(roomId, 'user_typing', {
+            roomId,
+            userId,
+            userName: socket.user.name
+        }, socket);
+    });
+
+    socket.on('stop_typing', (roomId) => {
+        if (!canAccessChat(userId, roomId)) return;
+        emitToChatParticipants(roomId, 'user_stopped_typing', {
+            roomId,
+            userId
+        }, socket);
+    });
+
+    socket.on('clear_chat', async (chatId) => {
+        try {
+            if (!canAccessChat(userId, chatId)) return;
+            await Message.deleteMany({ chatId });
+            emitToChatParticipants(chatId, 'chat_cleared', chatId);
+        } catch (error) {
+            console.log('Socket Clear Error:', error);
+        }
+    });
+
+    socket.on('disconnect', () => {
+        console.log('❌ User Disconnected:', socket.id);
+        const remaining = (onlineSocketCounts.get(userId) || 1) - 1;
+        if (remaining <= 0) {
+            onlineSocketCounts.delete(userId);
+        } else {
+            onlineSocketCounts.set(userId, remaining);
+        }
+        io.emit('online_users', getOnlineUserIds());
+    });
+});
+
+// --- 7. Database & Server Start ---
+if (!process.env.JWT_SECRET) {
+    console.warn('⚠️ JWT_SECRET is not set in backend/.env. Authentication tokens will fail until configured.');
+}
+
+if (!process.env.MONGO_URI) {
+    console.error('❌ MONGO_URI is not set in backend/.env. Copy backend/.env.example to backend/.env and configure your MongoDB connection string.');
+} else {
+    mongoose.connect(process.env.MONGO_URI)
+        .then(() => console.log('✅ MongoDB Connected Successfully'))
+        .catch((err) => console.log('❌ MongoDB Connection Error:', err));
+}
+
+const PORT = process.env.PORT || 5000;
+server.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));

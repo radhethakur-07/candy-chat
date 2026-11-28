@@ -1,0 +1,12 @@
+{
+  "name": "candy-chat-frontend",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Candy Chat Vanilla JavaScript Frontend",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "start": "node dev-server.js"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
