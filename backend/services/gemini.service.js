@@ -1,6 +1,6 @@
 const { GoogleGenAI } = require('@google/genai');
 
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-3.8-flash';
 const MAX_TRANSLATE_CHARS = 5000;
 const MAX_SUMMARY_CHUNK_CHARS = 18000;
 
@@ -74,6 +74,7 @@ function mapGeminiError(error) {
 
     const status = error?.status || error?.statusCode;
     const rawMsg = String(error?.message || '').toLowerCase();
+    console.error('❌ Gemini API Error:', status || 'unknown', error?.message || error);
 
     if (status === 401 || status === 403 || rawMsg.includes('api key') || rawMsg.includes('permission')) {
         return new AiServiceError(

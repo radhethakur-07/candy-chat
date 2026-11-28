@@ -123,7 +123,7 @@ EMAIL_PASS=your_app_password_optional
 
 # Google Gemini AI
 GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.8-flash
 ```
 
 Start the backend server:
@@ -162,7 +162,7 @@ Open `http://localhost:5173` in your browser. You can also deploy the `frontend/
 
 1. Obtain an API key from [Google AI Studio](https://aistudio.google.com/apikey).
 2. Add `GEMINI_API_KEY=your_key_here` to `backend/.env`.
-3. Optionally configure `GEMINI_MODEL` (defaults to `gemini-2.5-flash`).
+3. Optionally configure `GEMINI_MODEL` (defaults to `gemini-3.8-flash`; you can also use `gemini-3.5-flash-lite` for lower latency/cost).
 4. Restart the backend server.
 
 > **Security Note:** `GEMINI_API_KEY` is read exclusively by the backend (`backend/services/gemini.service.js`) and is never exposed to the frontend or browser requests.

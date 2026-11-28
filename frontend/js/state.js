@@ -42,7 +42,7 @@ export const state = {
   emojiPickerOpen: false,
 
   // AI features state
-  aiStatus: { configured: null, model: 'gemini-2.5-flash' },
+  aiStatus: { configured: null, model: 'gemini-3.8-flash' },
   translationsByMsgId: {}, // msgId -> { translatedText, targetLanguage, detectedSourceLanguage, showOriginal, loading, error }
   smartRepliesByRoom: {}, // roomId -> { loading, error, noReplyNeeded, contextNote, suggestions }
   smartRepliesOpen: false,
