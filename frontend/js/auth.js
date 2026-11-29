@@ -104,6 +104,12 @@ export function renderAuthView(root, onAuthenticated) {
   root.innerHTML = `
     <main class="auth-page">
       <div class="auth-shell">
+        <div style="display:flex;justify-content:flex-start;">
+          <button type="button" class="btn btn-ghost btn-sm" id="auth-back-home-btn" style="padding-left:8px;">
+            ${icon('arrowLeft')}
+            <span>Back to Home</span>
+          </button>
+        </div>
         <section class="auth-card" aria-label="Candy Chat Authentication">
           <div class="auth-brand">
             <div class="auth-logo-wrap">
@@ -260,6 +266,10 @@ export function renderAuthView(root, onAuthenticated) {
       </div>
     </main>
   `;
+
+  root.querySelector('#auth-back-home-btn')?.addEventListener('click', () => {
+    navigateHash('#/');
+  });
 
   root.querySelectorAll('[data-auth-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {

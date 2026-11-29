@@ -75,6 +75,7 @@ candy-chat/
     │   ├── auth.css
     │   ├── base.css
     │   ├── chat.css
+    │   ├── landing.css
     │   ├── mobile.css
     │   └── tokens.css
     └── js/
@@ -87,6 +88,7 @@ candy-chat/
         ├── emoji-data.js
         ├── emoji-picker.js
         ├── icons.js
+        ├── landing.js
         ├── messages.js
         ├── state.js
         ├── ui.js

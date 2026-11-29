@@ -1409,25 +1409,33 @@ function updateChatViewOnly() {
   if (!stage) return;
 
   if (!state.selectedChat) {
+    const friendsCount = (state.friends || []).length;
+    const groupsCount = (state.groups || []).length;
     stage.innerHTML = `
       <div class="stage-welcome">
         <div class="stage-welcome-card">
           <img src="./assets/logo_.png" alt="Candy Chat" style="width:64px;height:64px;object-fit:contain;" />
-          <h2 style="font-size:22px;font-weight:600;">Candy Chat</h2>
+          <h2 style="font-size:22px;font-weight:600;">Welcome, ${escapeHtml(state.myName)}</h2>
           <p style="font-size:14px;color:var(--text-secondary);line-height:1.6;">
-            Select a conversation from the sidebar or add a friend by email to begin messaging in real time.
+            Choose a conversation from the sidebar, start a group chat with friends, or open the public Global Group when you’re ready.
           </p>
           <div class="stage-welcome-features">
-            <span class="badge-pill is-sage">${icon('checkCircle')} Real-Time Socket.IO</span>
-            <span class="badge-pill is-blue">${icon('languages')} Gemini Translate</span>
-            <span class="badge-pill is-blue">${icon('sparkles')} Smart Replies &amp; Summary</span>
+            <span class="badge-pill is-sage">${icon('users')} ${friendsCount} ${friendsCount === 1 ? 'Friend' : 'Friends'}</span>
+            <span class="badge-pill is-blue">${icon('messageSquare')} ${groupsCount} ${groupsCount === 1 ? 'Group' : 'Groups'}</span>
+            <span class="badge-pill is-blue">${icon('sparkles')} Gemini AI Ready</span>
           </div>
-          <button type="button" class="btn btn-primary" id="welcome-open-global" style="margin-top:6px;">
-            ${icon('globe')} Open Global Group
-          </button>
+          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:8px;">
+            <button type="button" class="btn btn-primary" id="welcome-create-group">
+              ${icon('plus')} New Group Chat
+            </button>
+            <button type="button" class="btn btn-secondary" id="welcome-open-global">
+              ${icon('globe')} Open Global Group
+            </button>
+          </div>
         </div>
       </div>
     `;
+    stage.querySelector('#welcome-create-group')?.addEventListener('click', openCreateGroupModal);
     stage.querySelector('#welcome-open-global')?.addEventListener('click', () => {
       const globalContact = getAllContacts()[0];
       if (globalContact) selectConversation(globalContact);
@@ -1917,12 +1925,6 @@ export async function mountChatWorkspace(root, { onLogout }) {
   connectSocket();
   await Promise.all([fetchUserProfile(), fetchUserGroups(), fetchAiAvailability()]);
   renderWorkspace();
-
-  // Default to Global Group on desktop if nothing selected yet
-  if (!state.selectedChat && window.innerWidth >= 768) {
-    const globalContact = getAllContacts()[0];
-    if (globalContact) selectConversation(globalContact);
-  }
 }
 
 export function unmountChatWorkspace() {
