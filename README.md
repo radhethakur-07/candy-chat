@@ -7,7 +7,7 @@ Candy Chat is a real-time messaging web application built with a **Node.js / Exp
 ## Features
 
 - **Email & OTP Authentication**: Secure signup with 6-digit email OTP verification, bcrypt password hashing, and JWT-authenticated REST & Socket.IO sessions.
-- **Real-Time Messaging**: Instant 1-on-1 direct messages and a public Global Group channel powered by Socket.IO, with real-time online presence indicators, typing indicators, message deletion, and conversation clearing.
+- **Real-Time Messaging & Rich Interactions**: Instant 1-on-1 DMs, private friend groups, and public Global Group via Socket.IO with online presence, typing indicators, message reactions, quote replies, forwarding, message editing (`Edited` tag), read receipts (`Sent` / `Delivered` / `Seen`), pinning, per-user message bookmarking, and advanced search/filtering.
 - **Friends, Groups & Profile Management**: Send, accept, and decline friend requests by email, create private group chats with friends (add members or leave anytime), update your display name, and upload or delete your profile avatar.
 - **Voice-to-Text Input**: Click the microphone button in the message composer to dictate messages directly into the input using the browser Web Speech API.
 - **File & Media Sharing**: Share images (with lightbox preview) and documents (`.pdf`, `.doc`, `.docx`, `.txt`) in real time.
@@ -194,9 +194,17 @@ Open `http://localhost:5173` in your browser. You can also deploy the `frontend/
 - `POST /api/groups/:groupId/leave` — Leave a group chat.
 
 ### Messages (`/api/messages` & Socket.IO) *(Bearer JWT required)*
-- `GET /api/messages/:chatId` — Fetch chronological history for `'global'` or authorized DM room (`<idA>_<idB>`).
+- `GET /api/messages/:chatId` — Fetch chronological history for `'global'`, authorized DM room, or authorized group (`group_<id>`).
+- `GET /api/messages/:chatId/search` — Search messages by text/sender/filename with filters (`all`, `media`, `links`, `mine`, `others`, `pinned`, `saved`) and optional date range (`dateFrom`, `dateTo`).
+- `POST /api/messages/:chatId/read` — Mark unread messages in the conversation as read.
+- `PUT /api/messages/:messageId` — Edit your own message text (`edited: true`).
+- `POST /api/messages/:messageId/react` — Toggle an emoji reaction on a message.
+- `POST /api/messages/:messageId/pin` — Pin or unpin a message in the conversation.
+- `POST /api/messages/:messageId/save` — Save or unsave a message privately for your account.
+- `GET /api/messages/saved/list` — List all messages saved by the authenticated user.
+- `POST /api/messages/forward` — Forward a message to one or more authorized conversations.
 - **Socket.IO Events** (authenticated via `socket.handshake.auth.token`):
-  - `join_room`, `send_message`, `receive_message`, `delete_message`, `message_deleted`, `clear_chat`, `chat_cleared`, `typing`, `user_typing`, `stop_typing`, `user_stopped_typing`, `online_users`, `friend_request_received`, `friend_request_accepted`.
+  - `join_room`, `send_message`, `receive_message`, `edit_message`, `message_edited`, `toggle_reaction`, `message_reacted`, `toggle_pin`, `message_pinned`, `message_saved`, `mark_read`, `messages_read`, `delete_message`, `message_deleted`, `clear_chat`, `chat_cleared`, `typing`, `user_typing`, `stop_typing`, `user_stopped_typing`, `online_users`, `friend_request_received`, `friend_request_accepted`, `group_created`, `group_updated`, `group_removed`.
 
 ### AI Features (`/api/ai`) *(Bearer JWT + chat access check + rate limiting)*
 - `GET /api/ai/status` — Check whether Gemini AI is configured and which model is active.

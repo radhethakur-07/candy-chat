@@ -7,6 +7,15 @@
   :root {
     --sidebar-width: 290px;
   }
+  .sidebar-header #socket-status-pill span:not(.inline-status-dot) {
+    display: none;
+  }
+  .sidebar-header .icon-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
   .message-cluster {
     max-width: 82%;
   }
@@ -142,16 +151,32 @@
 
   .chat-header {
     height: 60px;
-    padding: 0 12px;
+    padding: 0 10px;
+  }
+
+  .chat-header-actions {
+    gap: 2px;
   }
 
   .btn-ai-summary span.btn-label {
     display: none;
   }
   .btn-ai-summary {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0 10px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 8px;
+  }
+
+  .pinned-banner {
+    padding: 8px 12px;
+  }
+
+  .chat-search-panel {
+    padding: 10px 12px;
+  }
+
+  .message-reply-snippet {
+    max-width: 200px;
   }
 
   .messages-scroll {
@@ -359,8 +384,25 @@
   .chat-peer-name {
     font-size: 15px;
   }
+  .sidebar-header #socket-status-pill span:not(.inline-status-dot) {
+    display: none;
+  }
+  .sidebar-header .icon-btn {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+  }
   .message-cluster {
     max-width: 92%;
+  }
+  .composer-textarea {
+    font-size: 13.5px;
+  }
+  .composer-textarea::placeholder {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 

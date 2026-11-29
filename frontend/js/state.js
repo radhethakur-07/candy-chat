@@ -41,6 +41,18 @@ export const state = {
   draftByRoom: {}, // roomId -> string
   selectedFile: null, // { data, type, name }
   emojiPickerOpen: false,
+  replyingTo: null, // { id, senderName, text, attachmentType, fileName }
+  editingMessage: null, // { id, chatId, text }
+
+  // Advanced In-Chat Search
+  searchOpen: false,
+  searchQueryInChat: '',
+  searchFilter: 'all', // 'all' | 'media' | 'links' | 'mine' | 'others' | 'pinned' | 'saved'
+  searchDateFrom: '',
+  searchDateTo: '',
+  searchResults: null,
+  searchLoading: false,
+  highlightedMsgId: null,
 
   // AI features state
   aiStatus: { configured: null, model: 'gemini-3.8-flash' },
@@ -53,7 +65,8 @@ export const state = {
   mobileChatOpen: false,
   socketConnected: false,
   openHeaderMenu: false,
-  openMessageMenuId: null
+  openMessageMenuId: null,
+  openReactionPickerMsgId: null
 };
 
 const listeners = new Set();

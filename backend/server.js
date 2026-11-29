@@ -11,12 +11,11 @@ const Group = require('./models/Group');
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
 const groupRoutes = require('./routes/groupRoutes');
+const messageRoutes = require('./routes/messageRoutes');
 const aiRoutes = require('./routes/aiRoutes');
 const {
     resolveUserFromToken,
-    canAccessChat,
-    authenticateToken,
-    authorizeChatAccess
+    canAccessChat
 } = require('./middleware/authMiddleware');
 
 const app = express();
@@ -62,6 +61,7 @@ app.get('/', (req, res) => {
 app.use('/api/users', userRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/groups', groupRoutes);
+app.use('/api/messages', messageRoutes);
 app.use('/api/ai', aiRoutes);
 
 // --- 4b. Debug: Test Brevo Email (preserved) ---
@@ -112,22 +112,13 @@ app.get('/api/test-email', async (req, res) => {
     }
 });
 
-// --- 5. Message History API (Protected & Authorized) ---
-app.get('/api/messages/:chatId', authenticateToken, authorizeChatAccess, async (req, res) => {
-    try {
-        const messages = await Message.find({ chatId: req.params.chatId }).sort({ createdAt: 1, _id: 1 });
-        res.status(200).json(messages);
-    } catch (error) {
-        res.status(500).json({ error: 'Failed to fetch messages' });
-    }
-});
-
-// --- 6. Socket.io Authentication & Presence ---
+// --- 5. Socket.io Authentication, Messaging, Receipts & Presence ---
 const onlineSocketCounts = new Map(); // userId -> active socket count
 
 function getOnlineUserIds() {
     return Array.from(onlineSocketCounts.keys());
 }
+app.set('getOnlineUserIds', getOnlineUserIds);
 
 io.use(async (socket, next) => {
     try {
@@ -179,6 +170,7 @@ async function emitToChatParticipants(chatId, eventName, payload, excludeSocket 
         }
     }
 }
+app.set('emitToChatParticipants', emitToChatParticipants);
 
 io.on('connection', (socket) => {
     const userId = socket.user.id;
@@ -215,6 +207,35 @@ io.on('connection', (socket) => {
                 return;
             }
 
+            // Validate replyTo against same chatId if provided
+            let replyTo = null;
+            if (data.replyTo && typeof data.replyTo === 'object' && typeof data.replyTo.id === 'string') {
+                const refMsg = await Message.findOne({ id: data.replyTo.id, chatId }).select('id senderName text attachmentType fileName').lean();
+                if (refMsg) {
+                    replyTo = {
+                        id: refMsg.id,
+                        senderName: refMsg.senderName || 'Participant',
+                        text: (refMsg.text || '').slice(0, 200),
+                        attachmentType: refMsg.attachmentType || null,
+                        fileName: refMsg.fileName || null
+                    };
+                }
+            }
+
+            // Compute online participants for immediate deliveredTo receipt
+            const deliveredTo = [userId];
+            if (chatId.startsWith('group_')) {
+                const group = await Group.findById(chatId.slice(6)).select('members').lean();
+                for (const m of group?.members || []) {
+                    const mid = m.toString();
+                    if (onlineSocketCounts.has(mid) && !deliveredTo.includes(mid)) deliveredTo.push(mid);
+                }
+            } else if (chatId !== 'global') {
+                for (const pid of chatId.split('_')) {
+                    if (onlineSocketCounts.has(pid) && !deliveredTo.includes(pid)) deliveredTo.push(pid);
+                }
+            }
+
             const messagePayload = {
                 id: typeof data.id === 'string' && data.id.trim() ? data.id.trim() : Date.now().toString(),
                 chatId,
@@ -231,7 +252,14 @@ io.on('connection', (socket) => {
                 avatar: typeof data.avatar === 'string' ? data.avatar : socket.user.avatar || '',
                 attachment,
                 attachmentType: typeof data.attachmentType === 'string' ? data.attachmentType : null,
-                fileName: typeof data.fileName === 'string' ? data.fileName.slice(0, 200) : null
+                fileName: typeof data.fileName === 'string' ? data.fileName.slice(0, 200) : null,
+                replyTo,
+                reactions: [],
+                savedBy: [],
+                isPinned: false,
+                edited: false,
+                deliveredTo,
+                readBy: [{ userId, userName: socket.user.name, readAt: new Date() }]
             };
 
             const newMessage = new Message(messagePayload);
@@ -242,6 +270,119 @@ io.on('connection', (socket) => {
         } catch (error) {
             console.log('Socket Send Error:', error);
             if (typeof ack === 'function') ack({ ok: false, message: 'Failed to send message.' });
+        }
+    });
+
+    socket.on('mark_read', async (chatId) => {
+        try {
+            if (!(await canAccessChat(userId, chatId))) return;
+            const readAt = new Date();
+            const result = await Message.updateMany(
+                {
+                    chatId,
+                    senderId: { $ne: userId },
+                    'readBy.userId': { $ne: userId }
+                },
+                {
+                    $addToSet: { deliveredTo: userId },
+                    $push: { readBy: { userId, userName: socket.user.name, readAt } }
+                }
+            );
+            if (result.modifiedCount > 0) {
+                await emitToChatParticipants(chatId, 'messages_read', {
+                    chatId,
+                    readerId: userId,
+                    readerName: socket.user.name,
+                    readAt
+                }, socket);
+            }
+        } catch (error) {
+            console.log('Socket Mark Read Error:', error);
+        }
+    });
+
+    socket.on('edit_message', async ({ messageId, text } = {}, ack) => {
+        try {
+            if (!messageId || typeof messageId !== 'string') return;
+            const msg = await Message.findOne({ id: messageId });
+            if (!msg || !(await canAccessChat(userId, msg.chatId))) return;
+            if (msg.senderId && msg.senderId !== userId) return;
+
+            const cleanText = typeof text === 'string' ? text.trim().slice(0, 5000) : '';
+            if (!cleanText && !msg.attachment) {
+                if (typeof ack === 'function') ack({ ok: false, message: 'Message cannot be empty.' });
+                return;
+            }
+
+            msg.text = cleanText;
+            msg.edited = true;
+            msg.editedAt = new Date();
+            await msg.save();
+
+            const payload = {
+                id: msg.id,
+                chatId: msg.chatId,
+                text: msg.text,
+                edited: true,
+                editedAt: msg.editedAt
+            };
+            await emitToChatParticipants(msg.chatId, 'message_edited', payload);
+            if (typeof ack === 'function') ack({ ok: true, ...payload });
+        } catch (error) {
+            console.log('Socket Edit Error:', error);
+            if (typeof ack === 'function') ack({ ok: false, message: 'Failed to edit message.' });
+        }
+    });
+
+    socket.on('toggle_reaction', async ({ messageId, emoji } = {}) => {
+        try {
+            if (!messageId || typeof messageId !== 'string') return;
+            const cleanEmoji = typeof emoji === 'string' ? emoji.trim().slice(0, 16) : '';
+            if (!cleanEmoji) return;
+
+            const msg = await Message.findOne({ id: messageId });
+            if (!msg || !(await canAccessChat(userId, msg.chatId))) return;
+
+            const idx = (msg.reactions || []).findIndex((r) => r.userId === userId && r.emoji === cleanEmoji);
+            if (idx >= 0) msg.reactions.splice(idx, 1);
+            else msg.reactions.push({ emoji: cleanEmoji, userId, userName: socket.user.name });
+            await msg.save();
+
+            await emitToChatParticipants(msg.chatId, 'message_reacted', {
+                id: msg.id,
+                chatId: msg.chatId,
+                reactions: msg.reactions
+            });
+        } catch (error) {
+            console.log('Socket Reaction Error:', error);
+        }
+    });
+
+    socket.on('toggle_pin', async ({ messageId } = {}) => {
+        try {
+            if (!messageId || typeof messageId !== 'string') return;
+            const msg = await Message.findOne({ id: messageId });
+            if (!msg || !(await canAccessChat(userId, msg.chatId))) return;
+
+            msg.isPinned = !msg.isPinned;
+            if (msg.isPinned) {
+                msg.pinnedBy = { id: userId, name: socket.user.name };
+                msg.pinnedAt = new Date();
+            } else {
+                msg.pinnedBy = undefined;
+                msg.pinnedAt = undefined;
+            }
+            await msg.save();
+
+            await emitToChatParticipants(msg.chatId, 'message_pinned', {
+                id: msg.id,
+                chatId: msg.chatId,
+                isPinned: msg.isPinned,
+                pinnedBy: msg.pinnedBy || null,
+                pinnedAt: msg.pinnedAt || null
+            });
+        } catch (error) {
+            console.log('Socket Pin Error:', error);
         }
     });
 

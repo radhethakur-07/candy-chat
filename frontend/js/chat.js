@@ -130,13 +130,9 @@ async function fetchRoomHistory(roomId) {
   try {
     const messages = await messagesApi.getHistory(roomId);
     state.messagesByRoom[roomId] = Array.isArray(messages) ? messages : [];
-    if (messages.length > 0) {
-      const last = messages[messages.length - 1];
-      state.lastMessageByRoom[roomId] = {
-        text: last.text?.trim() || (last.attachment ? `Sent ${last.attachmentType === 'image' ? 'an image' : last.fileName || 'a file'}` : ''),
-        time: last.time || '',
-        senderName: last.senderName || ''
-      };
+    syncLastMessageForRoom(roomId);
+    if (roomId === getCurrentRoomId() && (window.innerWidth >= 768 || state.mobileChatOpen)) {
+      socket?.emit('mark_read', roomId);
     }
   } catch (err) {
     showToast(err.message || 'Unable to load conversation messages.', 'error');
@@ -162,7 +158,12 @@ function connectSocket() {
   socket.on('connect', () => {
     state.socketConnected = true;
     const roomId = getCurrentRoomId();
-    if (roomId) socket.emit('join_room', roomId);
+    if (roomId) {
+      socket.emit('join_room', roomId);
+      if (window.innerWidth >= 768 || state.mobileChatOpen) {
+        socket.emit('mark_read', roomId);
+      }
+    }
     updateConnectionBanner();
   });
 
@@ -190,14 +191,79 @@ function connectSocket() {
     if (!added) return;
 
     const currentRoom = getCurrentRoomId();
-    if (data.chatId !== currentRoom || (window.innerWidth < 768 && !state.mobileChatOpen)) {
+    const activelyViewing = data.chatId === currentRoom && (window.innerWidth >= 768 || state.mobileChatOpen);
+    if (!activelyViewing) {
       state.unreadByRoom[data.chatId] = (state.unreadByRoom[data.chatId] || 0) + 1;
+    } else {
+      socket?.emit('mark_read', data.chatId);
     }
 
     updateSidebarList();
     if (data.chatId === currentRoom) {
       updateChatMessages();
+      updatePinnedBanner();
       scrollMessagesToBottom(rootEl?.querySelector('#messages-scroll'));
+    }
+  });
+
+  socket.on('messages_read', ({ chatId, readerId, readerName, readAt } = {}) => {
+    if (!chatId || !readerId || !Array.isArray(state.messagesByRoom[chatId])) return;
+    state.messagesByRoom[chatId] = state.messagesByRoom[chatId].map((m) => {
+      if (m.senderId === readerId) return m;
+      const deliveredTo = Array.isArray(m.deliveredTo) ? [...m.deliveredTo] : [];
+      if (!deliveredTo.includes(readerId)) deliveredTo.push(readerId);
+      const readBy = Array.isArray(m.readBy) ? [...m.readBy] : [];
+      if (!readBy.some((r) => r.userId === readerId)) {
+        readBy.push({ userId: readerId, userName: readerName || 'Member', readAt: readAt || new Date().toISOString() });
+      }
+      return { ...m, deliveredTo, readBy };
+    });
+    if (chatId === getCurrentRoomId()) {
+      updateChatMessages();
+    }
+  });
+
+  socket.on('message_edited', ({ id, chatId, text, edited, editedAt } = {}) => {
+    if (!id || !chatId || !Array.isArray(state.messagesByRoom[chatId])) return;
+    state.messagesByRoom[chatId] = state.messagesByRoom[chatId].map((m) =>
+      m.id === id ? { ...m, text, edited: Boolean(edited), editedAt } : m
+    );
+    syncLastMessageForRoom(chatId);
+    updateSidebarList();
+    if (chatId === getCurrentRoomId()) {
+      updateChatMessages();
+      updatePinnedBanner();
+    }
+  });
+
+  socket.on('message_reacted', ({ id, chatId, reactions } = {}) => {
+    if (!id || !chatId || !Array.isArray(state.messagesByRoom[chatId])) return;
+    state.messagesByRoom[chatId] = state.messagesByRoom[chatId].map((m) =>
+      m.id === id ? { ...m, reactions: Array.isArray(reactions) ? reactions : [] } : m
+    );
+    if (chatId === getCurrentRoomId()) {
+      updateChatMessages();
+    }
+  });
+
+  socket.on('message_pinned', ({ id, chatId, isPinned, pinnedBy, pinnedAt } = {}) => {
+    if (!id || !chatId || !Array.isArray(state.messagesByRoom[chatId])) return;
+    state.messagesByRoom[chatId] = state.messagesByRoom[chatId].map((m) =>
+      m.id === id ? { ...m, isPinned: Boolean(isPinned), pinnedBy, pinnedAt } : m
+    );
+    if (chatId === getCurrentRoomId()) {
+      updatePinnedBanner();
+      updateChatMessages();
+    }
+  });
+
+  socket.on('message_saved', ({ id, chatId, savedBy } = {}) => {
+    if (!id || !chatId || !Array.isArray(state.messagesByRoom[chatId])) return;
+    state.messagesByRoom[chatId] = state.messagesByRoom[chatId].map((m) =>
+      m.id === id ? { ...m, savedBy: Array.isArray(savedBy) ? savedBy : [] } : m
+    );
+    if (chatId === getCurrentRoomId()) {
+      updateChatMessages();
     }
   });
 
@@ -214,6 +280,7 @@ function connectSocket() {
       }
     }
     if (rooms.includes(getCurrentRoomId())) {
+      updatePinnedBanner();
       updateChatMessages();
     }
     updateSidebarList();
@@ -865,9 +932,14 @@ function selectConversation(contact) {
   const roomId = getRoomIdForContact(contact);
   state.selectedChat = contact;
   state.openMessageMenuId = null;
+  state.openReactionPickerMsgId = null;
   state.openHeaderMenu = false;
   state.emojiPickerOpen = false;
   state.smartRepliesOpen = false;
+  state.replyingTo = null;
+  state.editingMessage = null;
+  state.searchOpen = false;
+  state.searchResults = null;
   state.mobileChatOpen = window.innerWidth < 768;
   if (roomId) {
     state.unreadByRoom[roomId] = 0;
@@ -886,7 +958,9 @@ function exitMobileChat() {
   state.mobileChatOpen = false;
   state.emojiPickerOpen = false;
   state.openMessageMenuId = null;
+  state.openReactionPickerMsgId = null;
   state.openHeaderMenu = false;
+  state.searchOpen = false;
   updateShellClasses();
   updateSidebarList();
 }
@@ -1031,6 +1105,16 @@ function updateChatHeader() {
     </div>
 
     <div class="chat-header-actions">
+      <button
+        type="button"
+        class="icon-btn ${state.searchOpen ? 'is-active' : ''}"
+        id="chat-search-toggle-btn"
+        title="Search messages"
+        aria-label="Search messages"
+      >
+        ${icon('search')}
+      </button>
+
       <button type="button" class="btn btn-sage btn-ai-summary" id="ai-summarize-btn" title="Summarize conversation with Gemini AI">
         ${icon('sparkles')}
         <span class="btn-label">AI Summary</span>
@@ -1048,6 +1132,14 @@ function updateChatHeader() {
               <span>Group info &amp; members</span>
             </button>
           ` : ''}
+          <button type="button" class="dropdown-item" id="menu-pinned-messages">
+            ${icon('pin')}
+            <span>Pinned messages</span>
+          </button>
+          <button type="button" class="dropdown-item" id="menu-saved-messages">
+            ${icon('bookmark')}
+            <span>Saved messages</span>
+          </button>
           <button type="button" class="dropdown-item" id="menu-refresh-chat">
             ${icon('refresh')}
             <span>Refresh messages</span>
@@ -1062,6 +1154,14 @@ function updateChatHeader() {
   `;
 
   headerEl.querySelector('#mobile-back-btn')?.addEventListener('click', exitMobileChat);
+  headerEl.querySelector('#chat-search-toggle-btn')?.addEventListener('click', () => {
+    state.searchOpen = !state.searchOpen;
+    if (!state.searchOpen) {
+      state.searchResults = null;
+    }
+    updateChatHeader();
+    updateChatSearchPanel();
+  });
   headerEl.querySelector('#ai-summarize-btn')?.addEventListener('click', () => {
     const rId = getCurrentRoomId();
     if (rId) openSummaryModal(rId, contact.name);
@@ -1075,6 +1175,17 @@ function updateChatHeader() {
     state.openHeaderMenu = false;
     updateChatHeader();
     openGroupInfoModal(contact);
+  });
+  headerEl.querySelector('#menu-pinned-messages')?.addEventListener('click', () => {
+    state.openHeaderMenu = false;
+    updateChatHeader();
+    const rId = getCurrentRoomId();
+    if (rId) openPinnedMessagesModal(rId);
+  });
+  headerEl.querySelector('#menu-saved-messages')?.addEventListener('click', () => {
+    state.openHeaderMenu = false;
+    updateChatHeader();
+    openSavedMessagesModal();
   });
   headerEl.querySelector('#menu-refresh-chat')?.addEventListener('click', () => {
     state.openHeaderMenu = false;
@@ -1103,6 +1214,569 @@ function updateChatHeader() {
   });
 }
 
+let highlightTimer = null;
+
+function jumpToMessage(messageId) {
+  if (!messageId) return;
+  const scrollEl = rootEl?.querySelector('#messages-scroll');
+  const row = scrollEl?.querySelector(`[data-msg-id="${CSS.escape(messageId)}"]`);
+  if (!row) {
+    showToast('Original message is not in the loaded view.', 'info');
+    return;
+  }
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  state.highlightedMsgId = messageId;
+  row.classList.add('is-highlighted');
+  clearTimeout(highlightTimer);
+  highlightTimer = setTimeout(() => {
+    state.highlightedMsgId = null;
+    row.classList.remove('is-highlighted');
+  }, 1800);
+}
+
+function openForwardModal(msg) {
+  const contacts = getAllContacts();
+  const selectedRooms = new Set();
+  let filterText = '';
+
+  const previewText = msg.text?.trim()
+    ? msg.text.trim().slice(0, 110)
+    : (msg.fileName ? `📎 ${msg.fileName}` : 'Shared media');
+
+  openModal({
+    title: 'Forward Message',
+    iconName: 'forward',
+    bodyHtml: `
+      <form id="forward-msg-form" style="display:flex;flex-direction:column;gap:12px;">
+        <div style="padding:10px 12px;background:var(--bg-main);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;color:var(--text-secondary);">
+          ${escapeHtml(previewText)}
+        </div>
+        <div class="input-wrap">
+          <span class="input-icon">${icon('search')}</span>
+          <input type="search" id="forward-filter-input" class="text-input has-left-icon" placeholder="Search chats..." />
+        </div>
+        <div class="member-checklist" id="forward-target-list"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:4px;">
+          <span class="badge-pill is-sage" id="forward-selected-count">0 selected</span>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-secondary" data-fwd-cancel>Cancel</button>
+            <button type="submit" class="btn btn-primary" id="forward-submit-btn">Forward</button>
+          </div>
+        </div>
+      </form>
+    `,
+    onMount: (card) => {
+      const listEl = card.querySelector('#forward-target-list');
+      const countEl = card.querySelector('#forward-selected-count');
+
+      const renderTargets = () => {
+        if (!listEl) return;
+        const q = filterText.trim().toLowerCase();
+        const filtered = contacts.filter((c) => !q || (c.name || '').toLowerCase().includes(q));
+        listEl.innerHTML = filtered.map((c) => {
+          const rId = getRoomIdForContact(c);
+          const checked = selectedRooms.has(rId);
+          return `
+            <label class="member-check-row ${checked ? 'is-checked' : ''}">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                ${renderAvatar(c.name, c.avatar, {
+                  sizeClass: 'avatar-sm',
+                  isGlobal: c._id === 'global',
+                  isGroup: Boolean(c.isGroup)
+                })}
+                <div style="min-width:0;">
+                  <div style="font-family:var(--font-heading);font-weight:600;color:var(--deep-slate);">${escapeHtml(c.name)}</div>
+                  <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(c.role || 'Chat')}</div>
+                </div>
+              </div>
+              <input type="checkbox" class="member-check-box" value="${escapeHtml(rId)}" ${checked ? 'checked' : ''} />
+            </label>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('.member-check-box').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            if (cb.checked) selectedRooms.add(cb.value);
+            else selectedRooms.delete(cb.value);
+            cb.closest('.member-check-row')?.classList.toggle('is-checked', cb.checked);
+            if (countEl) countEl.textContent = `${selectedRooms.size} selected`;
+          });
+        });
+      };
+
+      renderTargets();
+      card.querySelector('#forward-filter-input')?.addEventListener('input', (e) => {
+        filterText = e.target.value;
+        renderTargets();
+      });
+      card.querySelector('[data-fwd-cancel]')?.addEventListener('click', closeModal);
+      card.querySelector('#forward-msg-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (selectedRooms.size === 0) {
+          showToast('Select at least one conversation.', 'info');
+          return;
+        }
+        const submitBtn = card.querySelector('#forward-submit-btn');
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+          const res = await messagesApi.forward({
+            messageId: msg.id,
+            targetChatIds: Array.from(selectedRooms)
+          });
+          for (const fwd of res?.forwardedMessages || []) {
+            appendMessageUnique(fwd.chatId, fwd);
+          }
+          closeModal();
+          updateSidebarList();
+          if (selectedRooms.has(getCurrentRoomId())) {
+            updateChatMessages();
+            scrollMessagesToBottom(rootEl?.querySelector('#messages-scroll'));
+          }
+          showToast(`Forwarded to ${selectedRooms.size} conversation${selectedRooms.size > 1 ? 's' : ''}.`, 'success');
+        } catch (err) {
+          showToast(err.message || 'Could not forward message.', 'error');
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      });
+    }
+  });
+}
+
+function openPinnedMessagesModal(roomId) {
+  const pinned = (state.messagesByRoom[roomId] || []).filter((m) => m.isPinned).reverse();
+  openModal({
+    title: `Pinned Messages (${pinned.length})`,
+    iconName: 'pin',
+    bodyHtml: pinned.length === 0
+      ? `
+        <div class="empty-state" style="padding:20px 8px;">
+          <div class="empty-state-icon">${icon('pin')}</div>
+          <div class="empty-state-title">No pinned messages</div>
+          <p class="empty-state-desc">Pin important messages from any message menu to keep them easy to find here.</p>
+        </div>
+      `
+      : `
+        <div class="request-list">
+          ${pinned.map((m) => `
+            <div class="request-card" style="align-items:flex-start;">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:12px;font-weight:600;color:var(--primary-blue);">
+                  ${escapeHtml(m.senderName || 'Participant')} • ${escapeHtml(m.time || '')}
+                </div>
+                <div style="font-size:13.5px;color:var(--text-main);margin-top:3px;word-break:break-word;">
+                  ${escapeHtml(m.text?.trim() || (m.fileName ? `📎 ${m.fileName}` : 'Attachment'))}
+                </div>
+              </div>
+              <div class="request-actions">
+                <button type="button" class="btn btn-secondary btn-sm" data-pin-jump="${escapeHtml(m.id)}">Jump</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-pin-remove="${escapeHtml(m.id)}" title="Unpin">${icon('x')}</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `,
+    onMount: (card) => {
+      card.querySelectorAll('[data-pin-jump]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-pin-jump');
+          closeModal();
+          jumpToMessage(id);
+        });
+      });
+      card.querySelectorAll('[data-pin-remove]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-pin-remove');
+          await handleTogglePin({ id, chatId: roomId });
+          openPinnedMessagesModal(roomId);
+        });
+      });
+    }
+  });
+}
+
+async function openSavedMessagesModal() {
+  const card = openModal({
+    title: 'Saved Messages',
+    iconName: 'bookmark',
+    size: 'lg',
+    bodyHtml: `
+      <div id="saved-messages-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="skeleton" style="height:58px;"></div>
+        <div class="skeleton" style="height:58px;"></div>
+      </div>
+    `
+  });
+  if (!card) return;
+
+  const bodyEl = card.querySelector('#saved-messages-body');
+  const contactsByRoom = new Map(getAllContacts().map((c) => [getRoomIdForContact(c), c]));
+
+  try {
+    const savedList = await messagesApi.getSavedList();
+    if (!bodyEl) return;
+
+    if (!Array.isArray(savedList) || savedList.length === 0) {
+      bodyEl.innerHTML = `
+        <div class="empty-state" style="padding:20px 8px;">
+          <div class="empty-state-icon">${icon('bookmark')}</div>
+          <div class="empty-state-title">No saved messages yet</div>
+          <p class="empty-state-desc">Bookmark messages from the message action menu to review them here anytime.</p>
+        </div>
+      `;
+      return;
+    }
+
+    bodyEl.innerHTML = savedList.map((m) => {
+      const chatContact = contactsByRoom.get(m.chatId);
+      const chatLabel = chatContact?.name || 'Conversation';
+      return `
+        <div class="request-card" style="align-items:flex-start;" data-saved-row="${escapeHtml(m.id)}">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:12px;font-weight:600;color:var(--deep-green);">
+              ${escapeHtml(chatLabel)} • ${escapeHtml(m.senderName || 'Participant')} (${escapeHtml(m.time || '')})
+            </div>
+            <div style="font-size:13.5px;color:var(--text-main);margin-top:4px;word-break:break-word;">
+              ${escapeHtml(m.text?.trim() || (m.fileName ? `📎 ${m.fileName}` : 'Attachment'))}
+            </div>
+          </div>
+          <div class="request-actions">
+            ${chatContact ? `<button type="button" class="btn btn-secondary btn-sm" data-saved-open="${escapeHtml(m.chatId)}" data-saved-msg="${escapeHtml(m.id)}">View</button>` : ''}
+            <button type="button" class="btn btn-ghost btn-sm" data-saved-unsave="${escapeHtml(m.id)}" title="Remove from saved">${icon('x')}</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    bodyEl.querySelectorAll('[data-saved-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chatId = btn.getAttribute('data-saved-open');
+        const msgId = btn.getAttribute('data-saved-msg');
+        const contact = contactsByRoom.get(chatId);
+        closeModal();
+        if (contact) {
+          state.mobileTab = 'chats';
+          selectConversation(contact);
+          setTimeout(() => jumpToMessage(msgId), 350);
+        }
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-saved-unsave]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const msgId = btn.getAttribute('data-saved-unsave');
+        await handleToggleSave({ id: msgId });
+        btn.closest('[data-saved-row]')?.remove();
+        if (bodyEl.children.length === 0) {
+          openSavedMessagesModal();
+        }
+      });
+    });
+  } catch (err) {
+    if (bodyEl) {
+      bodyEl.innerHTML = `<p class="empty-state-desc">${escapeHtml(err.message || 'Unable to load saved messages.')}</p>`;
+    }
+  }
+}
+
+async function handleToggleReact(msg, emoji) {
+  if (!msg?.id || !emoji) return;
+  try {
+    const res = await messagesApi.react(msg.id, emoji);
+    const rId = res.chatId || msg.chatId || getCurrentRoomId();
+    if (rId && Array.isArray(state.messagesByRoom[rId])) {
+      state.messagesByRoom[rId] = state.messagesByRoom[rId].map((m) =>
+        m.id === msg.id ? { ...m, reactions: res.reactions } : m
+      );
+      updateChatMessages();
+    }
+  } catch (err) {
+    showToast(err.message || 'Unable to update reaction.', 'error');
+  }
+}
+
+async function handleTogglePin(msg) {
+  if (!msg?.id) return;
+  try {
+    const res = await messagesApi.pin(msg.id);
+    const rId = res.chatId || msg.chatId || getCurrentRoomId();
+    if (rId && Array.isArray(state.messagesByRoom[rId])) {
+      state.messagesByRoom[rId] = state.messagesByRoom[rId].map((m) =>
+        m.id === msg.id ? { ...m, isPinned: res.isPinned, pinnedBy: res.pinnedBy, pinnedAt: res.pinnedAt } : m
+      );
+      updatePinnedBanner();
+      updateChatMessages();
+    }
+    showToast(res.isPinned ? 'Message pinned.' : 'Message unpinned.', 'info', 2200);
+  } catch (err) {
+    showToast(err.message || 'Unable to update pin.', 'error');
+  }
+}
+
+async function handleToggleSave(msg) {
+  if (!msg?.id) return;
+  try {
+    const res = await messagesApi.save(msg.id);
+    const rId = res.chatId || msg.chatId || getCurrentRoomId();
+    if (rId && Array.isArray(state.messagesByRoom[rId])) {
+      state.messagesByRoom[rId] = state.messagesByRoom[rId].map((m) =>
+        m.id === msg.id ? { ...m, savedBy: res.savedBy } : m
+      );
+      updateChatMessages();
+    }
+    showToast(res.saved ? 'Message saved to bookmarks.' : 'Removed from saved messages.', 'info', 2200);
+  } catch (err) {
+    showToast(err.message || 'Unable to save message.', 'error');
+  }
+}
+
+function updatePinnedBanner() {
+  const host = rootEl?.querySelector('#pinned-banner-host');
+  const roomId = getCurrentRoomId();
+  if (!host || !roomId) return;
+  const pinned = (state.messagesByRoom[roomId] || []).filter((m) => m.isPinned);
+  if (pinned.length === 0) {
+    host.innerHTML = '';
+    return;
+  }
+  const latest = pinned[pinned.length - 1];
+  const snippet = latest.text?.trim() || (latest.fileName ? `📎 ${latest.fileName}` : 'Attachment');
+  host.innerHTML = `
+    <div class="pinned-banner">
+      <button type="button" class="pinned-banner-main" id="pinned-jump-btn" title="Jump to pinned message">
+        <span class="pinned-banner-icon">${icon('pin')}</span>
+        <div class="pinned-banner-text">
+          <div class="pinned-banner-label">Pinned Message ${pinned.length > 1 ? `(${pinned.length})` : ''}</div>
+          <div class="pinned-banner-snippet">${escapeHtml(latest.senderName || 'Participant')}: ${escapeHtml(snippet)}</div>
+        </div>
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm" id="pinned-view-all-btn">
+        ${pinned.length > 1 ? `All (${pinned.length})` : 'Manage'}
+      </button>
+    </div>
+  `;
+  host.querySelector('#pinned-jump-btn')?.addEventListener('click', () => jumpToMessage(latest.id));
+  host.querySelector('#pinned-view-all-btn')?.addEventListener('click', () => openPinnedMessagesModal(roomId));
+}
+
+async function runInChatSearch() {
+  const roomId = getCurrentRoomId();
+  if (!roomId) return;
+  state.searchLoading = true;
+  renderSearchResultsOnly();
+  try {
+    const results = await messagesApi.search(roomId, {
+      q: state.searchQueryInChat,
+      filter: state.searchFilter,
+      dateFrom: state.searchDateFrom,
+      dateTo: state.searchDateTo
+    });
+    state.searchResults = Array.isArray(results) ? results : [];
+  } catch (err) {
+    showToast(err.message || 'Search failed.', 'error');
+    state.searchResults = [];
+  } finally {
+    state.searchLoading = false;
+    renderSearchResultsOnly();
+  }
+}
+
+function renderSearchResultsOnly() {
+  const resultsEl = rootEl?.querySelector('#chat-search-results');
+  if (!resultsEl) return;
+
+  if (state.searchLoading) {
+    resultsEl.innerHTML = '<div class="skeleton" style="height:44px;"></div>';
+    return;
+  }
+  if (!Array.isArray(state.searchResults)) {
+    resultsEl.innerHTML = '';
+    return;
+  }
+  if (state.searchResults.length === 0) {
+    resultsEl.innerHTML = '<p class="empty-state-desc" style="padding:8px 4px;">No matching messages found.</p>';
+    return;
+  }
+
+  resultsEl.innerHTML = state.searchResults.map((m) => `
+    <button type="button" class="search-result-card" data-search-jump="${escapeHtml(m.id)}">
+      <div class="search-result-meta">
+        <strong>${escapeHtml(m.senderName || 'Participant')}</strong>
+        <span>${escapeHtml(m.time || '')}</span>
+      </div>
+      <div class="search-result-text">${escapeHtml(m.text?.trim() || (m.fileName ? `📎 ${m.fileName}` : 'Attachment'))}</div>
+    </button>
+  `).join('');
+
+  resultsEl.querySelectorAll('[data-search-jump]').forEach((btn) => {
+    btn.addEventListener('click', () => jumpToMessage(btn.getAttribute('data-search-jump')));
+  });
+}
+
+function updateChatSearchPanel() {
+  const host = rootEl?.querySelector('#chat-search-host');
+  if (!host) return;
+  if (!state.searchOpen) {
+    host.innerHTML = '';
+    return;
+  }
+
+  const filters = [
+    { id: 'all', label: 'All' },
+    { id: 'media', label: 'Media & Files' },
+    { id: 'links', label: 'Links' },
+    { id: 'mine', label: 'From Me' },
+    { id: 'others', label: 'From Others' },
+    { id: 'pinned', label: 'Pinned' },
+    { id: 'saved', label: 'Saved' }
+  ];
+
+  host.innerHTML = `
+    <div class="chat-search-panel" aria-label="Search conversation messages">
+      <form class="chat-search-top" id="chat-search-form">
+        <div class="input-wrap" style="flex:1;min-width:0;">
+          <span class="input-icon">${icon('search')}</span>
+          <input
+            type="search"
+            id="chat-search-input"
+            class="text-input has-left-icon"
+            style="min-height:38px;font-size:13.5px;"
+            placeholder="Search text, sender, or filename..."
+            value="${escapeHtml(state.searchQueryInChat)}"
+          />
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm" style="min-height:38px;">Find</button>
+        <button type="button" class="icon-btn" id="chat-search-close-btn" aria-label="Close search" style="width:38px;height:38px;min-width:38px;min-height:38px;">
+          ${icon('x')}
+        </button>
+      </form>
+
+      <div class="search-filter-chips">
+        ${filters.map((f) => `
+          <button
+            type="button"
+            class="search-filter-chip ${state.searchFilter === f.id ? 'is-active' : ''}"
+            data-search-filter="${f.id}"
+          >${escapeHtml(f.label)}</button>
+        `).join('')}
+      </div>
+
+      <div class="chat-search-dates">
+        <label>From <input type="date" id="search-date-from" class="text-input chat-search-date-input" value="${escapeHtml(state.searchDateFrom)}" /></label>
+        <label>To <input type="date" id="search-date-to" class="text-input chat-search-date-input" value="${escapeHtml(state.searchDateTo)}" /></label>
+      </div>
+
+      <div class="search-results-list" id="chat-search-results"></div>
+    </div>
+  `;
+
+  renderSearchResultsOnly();
+
+  const inputEl = host.querySelector('#chat-search-input');
+  inputEl?.focus();
+
+  host.querySelector('#chat-search-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.searchQueryInChat = inputEl?.value || '';
+    runInChatSearch();
+  });
+
+  host.querySelector('#chat-search-close-btn')?.addEventListener('click', () => {
+    state.searchOpen = false;
+    state.searchResults = null;
+    updateChatHeader();
+    updateChatSearchPanel();
+  });
+
+  host.querySelectorAll('[data-search-filter]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      state.searchFilter = chip.getAttribute('data-search-filter');
+      state.searchQueryInChat = inputEl?.value || '';
+      host.querySelectorAll('[data-search-filter]').forEach((c) => {
+        c.classList.toggle('is-active', c.getAttribute('data-search-filter') === state.searchFilter);
+      });
+      runInChatSearch();
+    });
+  });
+
+  host.querySelector('#search-date-from')?.addEventListener('change', (e) => {
+    state.searchDateFrom = e.target.value;
+    runInChatSearch();
+  });
+
+  host.querySelector('#search-date-to')?.addEventListener('change', (e) => {
+    state.searchDateTo = e.target.value;
+    runInChatSearch();
+  });
+}
+
+function syncRoomDraft(roomId, value) {
+  if (roomId && !state.editingMessage) {
+    state.draftByRoom[roomId] = value;
+  }
+}
+
+function updateComposerContextHost() {
+  const host = rootEl?.querySelector('#composer-context-host');
+  const sendBtn = rootEl?.querySelector('#composer-send-btn');
+  if (!host) return;
+
+  if (state.editingMessage) {
+    if (sendBtn) {
+      sendBtn.innerHTML = icon('check');
+      sendBtn.setAttribute('aria-label', 'Save edited message');
+    }
+    host.innerHTML = `
+      <div class="composer-context-bar is-editing">
+        <div class="composer-context-info">
+          <div class="composer-context-title">${icon('edit')} <span>Editing message</span></div>
+          <div class="composer-context-preview">${escapeHtml(state.editingMessage.text)}</div>
+        </div>
+        <button type="button" class="icon-btn" id="cancel-context-btn" aria-label="Cancel edit" style="width:32px;height:32px;min-width:32px;min-height:32px;">
+          ${icon('x')}
+        </button>
+      </div>
+    `;
+    host.querySelector('#cancel-context-btn')?.addEventListener('click', () => {
+      state.editingMessage = null;
+      const textarea = rootEl?.querySelector('#composer-textarea');
+      if (textarea) {
+        textarea.value = state.draftByRoom[getCurrentRoomId()] || '';
+        autoResizeTextarea(textarea);
+      }
+      updateComposerContextHost();
+      updateSmartRepliesAndAttachments();
+    });
+    return;
+  }
+
+  if (sendBtn) {
+    sendBtn.innerHTML = icon('send');
+    sendBtn.setAttribute('aria-label', 'Send message');
+  }
+
+  if (state.replyingTo) {
+    const snippet = state.replyingTo.text?.trim() || (state.replyingTo.fileName ? `📎 ${state.replyingTo.fileName}` : 'Attachment');
+    host.innerHTML = `
+      <div class="composer-context-bar">
+        <div class="composer-context-info">
+          <div class="composer-context-title">${icon('reply')} <span>Replying to ${escapeHtml(state.replyingTo.senderName || 'Participant')}</span></div>
+          <div class="composer-context-preview">${escapeHtml(snippet)}</div>
+        </div>
+        <button type="button" class="icon-btn" id="cancel-context-btn" aria-label="Cancel reply" style="width:32px;height:32px;min-width:32px;min-height:32px;">
+          ${icon('x')}
+        </button>
+      </div>
+    `;
+    host.querySelector('#cancel-context-btn')?.addEventListener('click', () => {
+      state.replyingTo = null;
+      updateComposerContextHost();
+    });
+    return;
+  }
+
+  host.innerHTML = '';
+}
+
 function updateChatMessages() {
   const scrollEl = rootEl?.querySelector('#messages-scroll');
   const roomId = getCurrentRoomId();
@@ -1113,6 +1787,44 @@ function updateChatMessages() {
     selectedChat: state.selectedChat,
     isLoading: state.loadingMessages,
     typingUser: state.typingUsersByRoom[roomId] || null,
+    onReplyMessage: (msg) => {
+      if (state.editingMessage) {
+        state.editingMessage = null;
+        const textarea = rootEl?.querySelector('#composer-textarea');
+        if (textarea) {
+          textarea.value = state.draftByRoom[roomId] || '';
+          autoResizeTextarea(textarea);
+        }
+        updateSmartRepliesAndAttachments();
+      }
+      state.replyingTo = {
+        id: msg.id,
+        senderName: msg.senderName || state.selectedChat?.name || 'Participant',
+        text: (msg.text || '').slice(0, 200),
+        attachmentType: msg.attachmentType || null,
+        fileName: msg.fileName || null
+      };
+      updateComposerContextHost();
+      updateChatMessages();
+      rootEl?.querySelector('#composer-textarea')?.focus();
+    },
+    onForwardMessage: openForwardModal,
+    onEditMessage: (msg) => {
+      state.replyingTo = null;
+      state.editingMessage = { id: msg.id, chatId: roomId, text: msg.text || '' };
+      const textarea = rootEl?.querySelector('#composer-textarea');
+      if (textarea) {
+        textarea.value = msg.text || '';
+        autoResizeTextarea(textarea);
+        textarea.focus();
+      }
+      updateComposerContextHost();
+      updateSmartRepliesAndAttachments();
+      updateChatMessages();
+    },
+    onReactMessage: handleToggleReact,
+    onPinMessage: handleTogglePin,
+    onSaveMessage: handleToggleSave,
     onTranslateMessage: (msg) => openTranslateModal(msg, roomId, updateChatMessages),
     onDeleteMessage: async (msg) => {
       const ok = await showConfirm({
@@ -1125,9 +1837,11 @@ function updateChatMessages() {
       socket?.emit('delete_message', msg.id);
       state.messagesByRoom[roomId] = (state.messagesByRoom[roomId] || []).filter((m) => m.id !== msg.id);
       syncLastMessageForRoom(roomId);
+      updatePinnedBanner();
       updateChatMessages();
       updateSidebarList();
     },
+    onJumpToMessage: jumpToMessage,
     onRefreshState: updateChatMessages
   });
 }
@@ -1155,7 +1869,7 @@ function updateSmartRepliesAndAttachments() {
         const picked = suggestions[idx];
         if (!picked?.text || !textarea) return;
         textarea.value = picked.text;
-        state.draftByRoom[roomId] = picked.text;
+        syncRoomDraft(roomId, picked.text);
         autoResizeTextarea(textarea);
         textarea.focus();
         state.smartRepliesOpen = false;
@@ -1220,7 +1934,7 @@ function updateEmojiPickerHost() {
       const end = textarea.selectionEnd ?? textarea.value.length;
       const nextVal = textarea.value.slice(0, start) + emoji + textarea.value.slice(end);
       textarea.value = nextVal;
-      if (roomId) state.draftByRoom[roomId] = nextVal;
+      syncRoomDraft(roomId, nextVal);
       const cursor = start + emoji.length;
       textarea.focus();
       textarea.setSelectionRange(cursor, cursor);
@@ -1317,7 +2031,7 @@ function toggleVoiceInput() {
     }
     const combined = `${voiceBaseText}${voiceFinalTranscript}${interim}`;
     textarea.value = combined;
-    state.draftByRoom[roomId] = combined;
+    syncRoomDraft(roomId, combined);
     autoResizeTextarea(textarea);
     updateSmartRepliesAndAttachments();
     socket?.emit('typing', roomId);
@@ -1356,14 +2070,46 @@ function toggleVoiceInput() {
   }
 }
 
-function sendCurrentMessage() {
+async function sendCurrentMessage() {
   stopVoiceInput();
   const textarea = rootEl?.querySelector('#composer-textarea');
   const roomId = getCurrentRoomId();
   if (!state.selectedChat || !roomId || !textarea) return;
 
   const text = textarea.value;
+
+  // Handle message edit mode
+  if (state.editingMessage) {
+    const cleanEdited = text.trim();
+    const editingId = state.editingMessage.id;
+    if (!cleanEdited) {
+      showToast('Edited message cannot be empty.', 'error');
+      return;
+    }
+    try {
+      const res = await messagesApi.edit(editingId, cleanEdited);
+      state.messagesByRoom[roomId] = (state.messagesByRoom[roomId] || []).map((m) =>
+        m.id === editingId ? { ...m, text: res.text, edited: true, editedAt: res.editedAt } : m
+      );
+      syncLastMessageForRoom(roomId);
+      state.editingMessage = null;
+      textarea.value = state.draftByRoom[roomId] || '';
+      autoResizeTextarea(textarea);
+      updateComposerContextHost();
+      updateSmartRepliesAndAttachments();
+      updatePinnedBanner();
+      updateChatMessages();
+      updateSidebarList();
+      showToast('Message updated.', 'success', 2000);
+    } catch (err) {
+      showToast(err.message || 'Unable to edit message.', 'error');
+    }
+    return;
+  }
+
   if (!text.trim() && !state.selectedFile) return;
+
+  const replyPayload = state.replyingTo ? { ...state.replyingTo } : null;
 
   const newMsg = {
     id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -1377,13 +2123,25 @@ function sendCurrentMessage() {
     avatar: state.myProfilePic || '',
     attachment: state.selectedFile?.data || null,
     attachmentType: state.selectedFile?.type || null,
-    fileName: state.selectedFile?.name || null
+    fileName: state.selectedFile?.name || null,
+    replyTo: replyPayload,
+    reactions: [],
+    savedBy: [],
+    deliveredTo: [state.myId],
+    readBy: [{ userId: state.myId, userName: state.myName }]
   };
 
   appendMessageUnique(roomId, newMsg);
   socket?.emit('send_message', { ...newMsg, sender: 'other' }, (ack) => {
     if (ack && !ack.ok) {
       showToast(ack.message || 'Message failed to deliver.', 'error');
+      return;
+    }
+    if (ack?.message && Array.isArray(state.messagesByRoom[roomId])) {
+      state.messagesByRoom[roomId] = state.messagesByRoom[roomId].map((m) =>
+        m.id === newMsg.id ? { ...m, deliveredTo: ack.message.deliveredTo, readBy: ack.message.readBy } : m
+      );
+      if (getCurrentRoomId() === roomId) updateChatMessages();
     }
   });
 
@@ -1393,10 +2151,12 @@ function sendCurrentMessage() {
   textarea.value = '';
   state.draftByRoom[roomId] = '';
   state.selectedFile = null;
+  state.replyingTo = null;
   state.emojiPickerOpen = false;
   state.smartRepliesOpen = false;
   autoResizeTextarea(textarea);
 
+  updateComposerContextHost();
   updateEmojiPickerHost();
   updateSmartRepliesAndAttachments();
   updateChatMessages();
@@ -1448,11 +2208,14 @@ function updateChatViewOnly() {
 
   stage.innerHTML = `
     <header class="chat-header" id="chat-header"></header>
+    <div id="pinned-banner-host"></div>
+    <div id="chat-search-host"></div>
     <div class="messages-scroll" id="messages-scroll" role="log" aria-live="polite"></div>
     <div class="composer-area" id="composer-area">
       <div id="emoji-picker-host"></div>
       <div id="voice-status-host"></div>
       <div id="smart-reply-host"></div>
+      <div id="composer-context-host"></div>
       <div id="attachment-preview-host"></div>
       <form class="composer-form" id="composer-form">
         <button type="button" class="icon-btn" id="emoji-toggle-btn" title="Insert emoji" aria-label="Open emoji picker">
@@ -1482,7 +2245,10 @@ function updateChatViewOnly() {
   `;
 
   updateChatHeader();
+  updatePinnedBanner();
+  updateChatSearchPanel();
   updateChatMessages();
+  updateComposerContextHost();
   updateSmartRepliesAndAttachments();
   updateEmojiPickerHost();
   updateVoiceStatusHost();
@@ -1493,8 +2259,8 @@ function updateChatViewOnly() {
   if (textarea) {
     autoResizeTextarea(textarea);
     textarea.addEventListener('input', () => {
+      syncRoomDraft(getCurrentRoomId(), textarea.value);
       const rId = getCurrentRoomId();
-      if (rId) state.draftByRoom[rId] = textarea.value;
       autoResizeTextarea(textarea);
       updateSmartRepliesAndAttachments();
 
@@ -1706,6 +2472,14 @@ function updateMobileTabViews() {
         </form>
 
         <div class="mobile-card">
+          <h3 style="font-size:14.5px;font-weight:600;">Saved Messages</h3>
+          <p style="font-size:12.5px;color:var(--text-secondary);">View messages you bookmarked across conversations.</p>
+          <button type="button" class="btn btn-secondary" id="mobile-saved-msgs-btn" style="min-height:44px;">
+            ${icon('bookmark')} Open Saved Messages
+          </button>
+        </div>
+
+        <div class="mobile-card">
           <h3 style="font-size:14.5px;font-weight:600;">Account Session</h3>
           <p style="font-size:12.5px;color:var(--text-secondary);">Signed in securely with JWT authentication.</p>
           <button type="button" class="btn btn-danger-soft" id="mobile-logout-btn" style="min-height:44px;">
@@ -1751,6 +2525,7 @@ function updateMobileTabViews() {
       e.preventDefault();
       await handleSaveProfile(mobName?.value, pendingPic);
     });
+    profileView.querySelector('#mobile-saved-msgs-btn')?.addEventListener('click', openSavedMessagesModal);
     profileView.querySelector('#mobile-logout-btn')?.addEventListener('click', () => onLogoutCallback?.());
   }
 }
@@ -1772,6 +2547,9 @@ function renderWorkspace() {
             <span id="socket-status-pill" class="badge-pill ${state.socketConnected ? 'is-sage' : ''}" style="font-size:11px;padding:2px 8px;">
               ${state.socketConnected ? '<span class="inline-status-dot"></span><span>Live</span>' : '<span>Syncing</span>'}
             </span>
+            <button type="button" class="icon-btn" id="open-saved-btn" title="Saved Messages" aria-label="Saved messages">
+              ${icon('bookmark')}
+            </button>
             <button type="button" class="icon-btn" id="open-notifications-btn" title="Friend Requests" aria-label="Friend requests">
               ${icon('bell')}
               ${reqCount > 0 ? `<span class="notif-dot">${reqCount}</span>` : ''}
@@ -1868,6 +2646,7 @@ function renderWorkspace() {
   updateMobileTabViews();
   updateConnectionBanner();
 
+  rootEl.querySelector('#open-saved-btn')?.addEventListener('click', openSavedMessagesModal);
   rootEl.querySelector('#open-notifications-btn')?.addEventListener('click', openNotificationsModal);
   rootEl.querySelector('#open-create-group-btn')?.addEventListener('click', openCreateGroupModal);
   rootEl.querySelector('#open-profile-modal-btn')?.addEventListener('click', openProfileModal);
@@ -1908,6 +2687,10 @@ export async function mountChatWorkspace(root, { onLogout }) {
       }
       if (state.openMessageMenuId) {
         state.openMessageMenuId = null;
+        updateChatMessages();
+      }
+      if (state.openReactionPickerMsgId) {
+        state.openReactionPickerMsgId = null;
         updateChatMessages();
       }
       if (

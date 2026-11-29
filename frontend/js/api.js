@@ -108,7 +108,33 @@ export const groupsApi = {
 
 export const messagesApi = {
   getHistory: (chatId) =>
-    request(`/api/messages/${encodeURIComponent(chatId)}`, { method: 'GET', auth: true })
+    request(`/api/messages/${encodeURIComponent(chatId)}`, { method: 'GET', auth: true }),
+  search: (chatId, { q = '', filter = 'all', dateFrom = '', dateTo = '' } = {}) => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (filter && filter !== 'all') params.set('filter', filter);
+    if (dateFrom) params.set('dateFrom', dateFrom);
+    if (dateTo) params.set('dateTo', dateTo);
+    const qs = params.toString();
+    return request(`/api/messages/${encodeURIComponent(chatId)}/search${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      auth: true
+    });
+  },
+  markRead: (chatId) =>
+    request(`/api/messages/${encodeURIComponent(chatId)}/read`, { method: 'POST', auth: true }),
+  edit: (messageId, text) =>
+    request(`/api/messages/${encodeURIComponent(messageId)}`, { method: 'PUT', body: { text }, auth: true }),
+  react: (messageId, emoji) =>
+    request(`/api/messages/${encodeURIComponent(messageId)}/react`, { method: 'POST', body: { emoji }, auth: true }),
+  pin: (messageId) =>
+    request(`/api/messages/${encodeURIComponent(messageId)}/pin`, { method: 'POST', auth: true }),
+  save: (messageId) =>
+    request(`/api/messages/${encodeURIComponent(messageId)}/save`, { method: 'POST', auth: true }),
+  getSavedList: () =>
+    request('/api/messages/saved/list', { method: 'GET', auth: true }),
+  forward: ({ messageId, targetChatIds }) =>
+    request('/api/messages/forward', { method: 'POST', body: { messageId, targetChatIds }, auth: true })
 };
 
 export const aiApi = {
