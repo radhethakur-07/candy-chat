@@ -1,8 +1,21 @@
 const { GoogleGenAI } = require('@google/genai');
 
 const DEFAULT_MODEL = 'gemini-3.8-flash';
+const FALLBACK_FLASH_MODELS = [
+    'gemini-3.8-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-3-flash-preview',
+    'gemini-flash-latest',
+    'gemini-flash-lite-latest',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite'
+];
 const MAX_TRANSLATE_CHARS = 5000;
 const MAX_SUMMARY_CHUNK_CHARS = 18000;
+const MAX_FALLBACK_ATTEMPTS = 8;
+
+let resolvedModelCache = null; // { envSig, model, apiVersion }
 
 const SUPPORTED_LANGUAGES = [
     'English',
@@ -33,15 +46,42 @@ class AiServiceError extends Error {
     }
 }
 
+function normalizeModelName(raw) {
+    return String(raw || '')
+        .trim()
+        .replace(/^['"]+|['"]+$/g, '')
+        .replace(/^models\//i, '')
+        .trim();
+}
+
+function getConfiguredModelName() {
+    return normalizeModelName(process.env.GEMINI_MODEL);
+}
+
 function getModelName() {
-    return (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim() || DEFAULT_MODEL;
+    return getConfiguredModelName() || DEFAULT_MODEL;
+}
+
+function getEnvSignature() {
+    return [
+        (process.env.GEMINI_API_KEY || '').trim(),
+        getConfiguredModelName(),
+        (process.env.GEMINI_API_VERSION || '').trim()
+    ].join('|');
+}
+
+function getEffectiveModelName() {
+    if (resolvedModelCache && resolvedModelCache.envSig === getEnvSignature()) {
+        return resolvedModelCache.model;
+    }
+    return getModelName();
 }
 
 function isConfigured() {
     return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
 }
 
-function getClient() {
+function getApiKeyOrThrow() {
     const apiKey = (process.env.GEMINI_API_KEY || '').trim();
     if (!apiKey) {
         throw new AiServiceError(
@@ -50,7 +90,83 @@ function getClient() {
             'AI_NOT_CONFIGURED'
         );
     }
-    return new GoogleGenAI({ apiKey });
+    return apiKey;
+}
+
+function createClient(apiKey, apiVersion) {
+    // @google/genai 3.x defaults to v1; explicitly pass apiVersion (default v1beta) so
+    // responseMimeType, systemInstruction, and preview/latest models resolve consistently.
+    const opts = { apiKey };
+    if (apiVersion) {
+        opts.apiVersion = apiVersion;
+        opts.httpOptions = { apiVersion };
+    }
+    return new GoogleGenAI(opts);
+}
+
+function getApiVersionsToTry() {
+    const configuredVersion = (process.env.GEMINI_API_VERSION || '').trim();
+    const versions = [];
+    if (configuredVersion) versions.push(configuredVersion);
+    if (!versions.includes('v1beta')) versions.push('v1beta');
+    if (!versions.includes('v1')) versions.push('v1');
+    return versions;
+}
+
+function sanitizeErrorDetail(message) {
+    return String(message || '')
+        .replace(/AIza[A-Za-z0-9_-]{10,}/g, '[REDACTED_KEY]')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 180);
+}
+
+function isAuthError(status, rawMsg) {
+    return (
+        status === 401 ||
+        status === 403 ||
+        rawMsg.includes('api_key') ||
+        rawMsg.includes('api key') ||
+        rawMsg.includes('unauthenticated') ||
+        rawMsg.includes('permission denied') ||
+        rawMsg.includes('permission_denied')
+    );
+}
+
+function isRateLimitError(status, rawMsg) {
+    return (
+        status === 429 ||
+        rawMsg.includes('quota') ||
+        rawMsg.includes('rate limit') ||
+        rawMsg.includes('resource_exhausted') ||
+        rawMsg.includes('resource exhausted')
+    );
+}
+
+function isOverloadError(status, rawMsg) {
+    return (
+        status === 503 ||
+        rawMsg.includes('overloaded') ||
+        rawMsg.includes('service unavailable') ||
+        rawMsg.includes('temporarily unavailable')
+    );
+}
+
+function isModelUnavailableError(status, rawMsg) {
+    if (status === 404) return true;
+    return (
+        rawMsg.includes('not found') ||
+        rawMsg.includes('is not supported for generatecontent') ||
+        rawMsg.includes('unknown model') ||
+        rawMsg.includes('invalid model') ||
+        rawMsg.includes('does not exist') ||
+        rawMsg.includes('unsupported model') ||
+        rawMsg.includes('no longer available') ||
+        rawMsg.includes('unknown name "responsemimetype"') ||
+        rawMsg.includes('unknown name "systeminstruction"') ||
+        rawMsg.includes('json mode is not enabled') ||
+        rawMsg.includes('developer instruction is not enabled')
+    );
 }
 
 function parseJsonResponse(rawText) {
@@ -69,54 +185,179 @@ function parseJsonResponse(rawText) {
     }
 }
 
-function mapGeminiError(error) {
+function mapGeminiError(error, attemptedModel = getModelName()) {
     if (error instanceof AiServiceError) return error;
 
     const status = error?.status || error?.statusCode;
     const rawMsg = String(error?.message || '').toLowerCase();
-    console.error('❌ Gemini API Error:', status || 'unknown', error?.message || error);
+    const detail = sanitizeErrorDetail(error?.message || error);
+    console.error('❌ Gemini API Error:', status || 'unknown', detail);
 
-    if (status === 401 || status === 403 || rawMsg.includes('api key') || rawMsg.includes('permission')) {
+    if (isAuthError(status, rawMsg)) {
         return new AiServiceError(
-            'Gemini AI authentication failed. Please verify the server GEMINI_API_KEY configuration.',
+            'Gemini AI authentication failed. Please verify GEMINI_API_KEY in server environment variables.',
             503,
             'AI_AUTH_ERROR'
         );
     }
-    if (status === 429 || rawMsg.includes('quota') || rawMsg.includes('rate limit') || rawMsg.includes('resource exhausted')) {
+    if (isRateLimitError(status, rawMsg)) {
         return new AiServiceError(
             'Gemini AI quota or rate limit reached. Please wait a moment and try again.',
             429,
             'AI_RATE_LIMITED'
         );
     }
-    if (status === 404 || rawMsg.includes('not found') || rawMsg.includes('model')) {
+    if (isOverloadError(status, rawMsg)) {
         return new AiServiceError(
-            `Configured Gemini model "${getModelName()}" is unavailable. Check GEMINI_MODEL in backend/.env.`,
+            'Gemini AI service is temporarily busy. Please try again in a moment.',
+            503,
+            'AI_UNAVAILABLE'
+        );
+    }
+    if (isModelUnavailableError(status, rawMsg)) {
+        const envModel = getConfiguredModelName();
+        const sourceDesc = envModel
+            ? `Configured GEMINI_MODEL "${envModel}"`
+            : `Default Gemini model "${attemptedModel || DEFAULT_MODEL}" (GEMINI_MODEL env not set)`;
+        return new AiServiceError(
+            `${sourceDesc} is unavailable${detail ? ` (${detail})` : ''}. Check GEMINI_MODEL in server environment variables or backend/.env.`,
             502,
             'AI_MODEL_ERROR'
         );
     }
-    return new AiServiceError('Unable to complete AI request right now. Please try again.', 502, 'AI_UPSTREAM_ERROR');
+    return new AiServiceError(
+        `Unable to complete AI request right now${detail ? ` (${detail})` : ''}. Please try again.`,
+        502,
+        'AI_UPSTREAM_ERROR'
+    );
+}
+
+async function discoverFlashModels(apiKey, apiVersion) {
+    try {
+        const ai = createClient(apiKey, apiVersion);
+        if (typeof ai?.models?.list !== 'function') return [];
+        const pager = await ai.models.list({ config: { pageSize: 100 } });
+        const items = [];
+        if (Array.isArray(pager?.page)) {
+            items.push(...pager.page);
+        } else if (pager && typeof pager[Symbol.asyncIterator] === 'function') {
+            for await (const m of pager) {
+                items.push(m);
+                if (items.length >= 100) break;
+            }
+        }
+
+        const excluded = /(embedding|aqa|imagen|veo|lyria|robotics|tts|transcribe|-image|image-preview|nano-banana)/i;
+        const textModels = items
+            .filter((m) => {
+                const actions = m?.supportedActions;
+                if (Array.isArray(actions) && actions.length > 0 && !actions.includes('generateContent')) {
+                    return false;
+                }
+                const id = normalizeModelName(m?.name);
+                return id.startsWith('gemini') && !excluded.test(id);
+            })
+            .map((m) => normalizeModelName(m.name));
+
+        // Prefer curated Flash models available on this API key first, then other discovered Flash/text models
+        const discoveredSet = new Set(textModels);
+        const curatedMatches = FALLBACK_FLASH_MODELS.filter((id) => discoveredSet.has(id));
+        const flashOnly = textModels.filter((id) => id.includes('flash')).reverse();
+        const others = textModels.filter((id) => !id.includes('flash')).reverse();
+        return [...new Set([...curatedMatches, ...flashOnly, ...others])];
+    } catch (listErr) {
+        console.warn('⚠️ Unable to list Gemini models:', sanitizeErrorDetail(listErr?.message || listErr));
+        return [];
+    }
 }
 
 async function generateJson({ systemInstruction, contents, temperature = 0.3 }) {
-    const ai = getClient();
-    const model = getModelName();
-    try {
-        const response = await ai.models.generateContent({
-            model,
-            contents,
-            config: {
-                systemInstruction,
-                temperature,
-                responseMimeType: 'application/json'
-            }
-        });
-        return parseJsonResponse(response.text);
-    } catch (error) {
-        throw mapGeminiError(error);
+    const apiKey = getApiKeyOrThrow();
+    const envSig = getEnvSignature();
+    const configuredModel = getModelName();
+    const versionsToTry = getApiVersionsToTry();
+
+    if (resolvedModelCache && resolvedModelCache.envSig !== envSig) {
+        resolvedModelCache = null;
     }
+
+    const attempts = [];
+    const seen = new Set();
+    const pushAttempt = (model, apiVersion) => {
+        const cleanModel = normalizeModelName(model);
+        if (!cleanModel || !apiVersion) return;
+        const key = `${apiVersion}:${cleanModel}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        attempts.push({ model: cleanModel, apiVersion });
+    };
+
+    if (resolvedModelCache) {
+        pushAttempt(resolvedModelCache.model, resolvedModelCache.apiVersion);
+    }
+    for (const version of versionsToTry) {
+        pushAttempt(configuredModel, version);
+    }
+
+    let lastError = null;
+    let triedCount = 0;
+    let discoveredLoaded = false;
+
+    while (attempts.length > 0 && triedCount < MAX_FALLBACK_ATTEMPTS) {
+        const { model, apiVersion } = attempts.shift();
+        triedCount += 1;
+        try {
+            const ai = createClient(apiKey, apiVersion);
+            const response = await ai.models.generateContent({
+                model,
+                contents,
+                config: {
+                    systemInstruction,
+                    temperature,
+                    responseMimeType: 'application/json'
+                }
+            });
+            const parsed = parseJsonResponse(response?.text);
+            if (!resolvedModelCache || resolvedModelCache.model !== model || resolvedModelCache.apiVersion !== apiVersion) {
+                if (model !== configuredModel) {
+                    console.warn(`⚠️ Configured model "${configuredModel}" unavailable; using fallback "${model}" (${apiVersion}).`);
+                }
+                resolvedModelCache = { envSig, model, apiVersion };
+            }
+            return parsed;
+        } catch (error) {
+            if (error instanceof AiServiceError) throw error;
+            lastError = error;
+
+            const status = error?.status || error?.statusCode;
+            const rawMsg = String(error?.message || '').toLowerCase();
+
+            // Fail fast on non-model errors (invalid API key, quota/rate limit, server overload)
+            if (isAuthError(status, rawMsg) || isRateLimitError(status, rawMsg) || isOverloadError(status, rawMsg)) {
+                throw mapGeminiError(error, model);
+            }
+            if (!isModelUnavailableError(status, rawMsg)) {
+                throw mapGeminiError(error, model);
+            }
+
+            console.warn(`⚠️ Gemini attempt failed for "${model}" (${apiVersion}):`, sanitizeErrorDetail(error?.message || error));
+
+            // Discover key-supported models + curated Flash fallbacks once primary attempts exhaust
+            if (attempts.length === 0 && !discoveredLoaded) {
+                discoveredLoaded = true;
+                const discovered = await discoverFlashModels(apiKey, versionsToTry[0]);
+                const fallbackPool = [...discovered, ...FALLBACK_FLASH_MODELS];
+                for (const candidate of fallbackPool) {
+                    pushAttempt(candidate, versionsToTry[0]);
+                    if (versionsToTry[0] !== 'v1beta') {
+                        pushAttempt(candidate, 'v1beta');
+                    }
+                }
+            }
+        }
+    }
+
+    throw mapGeminiError(lastError, configuredModel);
 }
 
 /**
@@ -349,6 +590,7 @@ module.exports = {
     SUPPORTED_LANGUAGES,
     isConfigured,
     getModelName,
+    getEffectiveModelName,
     translateMessage,
     summarizeConversation,
     generateSmartReplies

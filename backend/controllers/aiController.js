@@ -16,9 +16,14 @@ function handleControllerError(res, error) {
 }
 
 exports.getAiStatus = (req, res) => {
+    const model = typeof geminiService.getEffectiveModelName === 'function'
+        ? geminiService.getEffectiveModelName()
+        : geminiService.getModelName();
     return res.status(200).json({
         configured: geminiService.isConfigured(),
-        model: geminiService.getModelName(),
+        model,
+        configuredModel: geminiService.getModelName(),
+        modelSource: process.env.GEMINI_MODEL && process.env.GEMINI_MODEL.trim() ? 'env' : 'default',
         supportedLanguages: geminiService.SUPPORTED_LANGUAGES
     });
 };
