@@ -7,8 +7,10 @@ const { Server } = require('socket.io');
 
 // Models, Middleware & Routes
 const Message = require('./models/Message');
+const Group = require('./models/Group');
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
+const groupRoutes = require('./routes/groupRoutes');
 const aiRoutes = require('./routes/aiRoutes');
 const {
     resolveUserFromToken,
@@ -59,6 +61,7 @@ app.get('/', (req, res) => {
 // --- 4. API Routes ---
 app.use('/api/users', userRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/groups', groupRoutes);
 app.use('/api/ai', aiRoutes);
 
 // --- 4b. Debug: Test Brevo Email (preserved) ---
@@ -142,12 +145,27 @@ io.use(async (socket, next) => {
     }
 });
 
-function emitToChatParticipants(chatId, eventName, payload, excludeSocket = null) {
+async function emitToChatParticipants(chatId, eventName, payload, excludeSocket = null) {
     if (chatId === 'global') {
         if (excludeSocket) {
             excludeSocket.broadcast.to('global').emit(eventName, payload);
         } else {
             io.to('global').emit(eventName, payload);
+        }
+        return;
+    }
+
+    if (chatId.startsWith('group_')) {
+        const groupId = chatId.slice(6);
+        const group = await Group.findById(groupId).select('members').lean();
+        if (!group || !Array.isArray(group.members)) return;
+        for (const member of group.members) {
+            const room = `user:${member.toString()}`;
+            if (excludeSocket) {
+                excludeSocket.to(room).emit(eventName, payload);
+            } else {
+                io.to(room).emit(eventName, payload);
+            }
         }
         return;
     }
@@ -172,8 +190,8 @@ io.on('connection', (socket) => {
     onlineSocketCounts.set(userId, (onlineSocketCounts.get(userId) || 0) + 1);
     io.emit('online_users', getOnlineUserIds());
 
-    socket.on('join_room', (roomId) => {
-        if (canAccessChat(userId, roomId)) {
+    socket.on('join_room', async (roomId) => {
+        if (await canAccessChat(userId, roomId)) {
             socket.join(roomId);
         }
     });
@@ -185,7 +203,7 @@ io.on('connection', (socket) => {
                 return;
             }
             const chatId = typeof data.chatId === 'string' ? data.chatId.trim() : '';
-            if (!canAccessChat(userId, chatId)) {
+            if (!(await canAccessChat(userId, chatId))) {
                 if (typeof ack === 'function') ack({ ok: false, message: 'Unauthorized conversation.' });
                 return;
             }
@@ -219,7 +237,7 @@ io.on('connection', (socket) => {
             const newMessage = new Message(messagePayload);
             await newMessage.save();
 
-            emitToChatParticipants(chatId, 'receive_message', messagePayload, socket);
+            await emitToChatParticipants(chatId, 'receive_message', messagePayload, socket);
             if (typeof ack === 'function') ack({ ok: true, message: messagePayload });
         } catch (error) {
             console.log('Socket Send Error:', error);
@@ -232,30 +250,30 @@ io.on('connection', (socket) => {
             if (!messageId || typeof messageId !== 'string') return;
             const msg = await Message.findOne({ id: messageId });
             if (!msg) return;
-            if (!canAccessChat(userId, msg.chatId)) return;
+            if (!(await canAccessChat(userId, msg.chatId))) return;
 
             // Only allow message owner (or any participant for legacy messages lacking senderId) to delete
             if (msg.senderId && msg.senderId !== userId) return;
 
             await Message.deleteOne({ _id: msg._id });
-            emitToChatParticipants(msg.chatId, 'message_deleted', { id: messageId, chatId: msg.chatId });
+            await emitToChatParticipants(msg.chatId, 'message_deleted', { id: messageId, chatId: msg.chatId });
         } catch (error) {
             console.log('Socket Delete Error:', error);
         }
     });
 
-    socket.on('typing', (roomId) => {
-        if (!canAccessChat(userId, roomId)) return;
-        emitToChatParticipants(roomId, 'user_typing', {
+    socket.on('typing', async (roomId) => {
+        if (!(await canAccessChat(userId, roomId))) return;
+        await emitToChatParticipants(roomId, 'user_typing', {
             roomId,
             userId,
             userName: socket.user.name
         }, socket);
     });
 
-    socket.on('stop_typing', (roomId) => {
-        if (!canAccessChat(userId, roomId)) return;
-        emitToChatParticipants(roomId, 'user_stopped_typing', {
+    socket.on('stop_typing', async (roomId) => {
+        if (!(await canAccessChat(userId, roomId))) return;
+        await emitToChatParticipants(roomId, 'user_stopped_typing', {
             roomId,
             userId
         }, socket);
@@ -263,9 +281,9 @@ io.on('connection', (socket) => {
 
     socket.on('clear_chat', async (chatId) => {
         try {
-            if (!canAccessChat(userId, chatId)) return;
+            if (!(await canAccessChat(userId, chatId))) return;
             await Message.deleteMany({ chatId });
-            emitToChatParticipants(chatId, 'chat_cleared', chatId);
+            await emitToChatParticipants(chatId, 'chat_cleared', chatId);
         } catch (error) {
             console.log('Socket Clear Error:', error);
         }

@@ -1119,6 +1119,126 @@
   display: none;
 }
 
+/* Voice Input Status Bar */
+.voice-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background-color: var(--green-bg-soft);
+  border: 1px solid var(--sage-light);
+  border-radius: var(--radius-md);
+  color: var(--deep-green);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.voice-status-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.voice-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-pill);
+  background-color: var(--forest-green);
+  animation: voice-pulse 1.2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+/* Sidebar Section Action */
+.sidebar-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sidebar-new-group-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  min-height: 28px;
+  border-radius: var(--radius-pill);
+  background-color: var(--powder-blue-soft);
+  border: 1px solid var(--powder-blue-border);
+  color: var(--deep-slate);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  transition: background-color var(--transition-fast);
+}
+
+.sidebar-new-group-btn:hover {
+  background-color: var(--powder-blue);
+}
+
+.sidebar-new-group-btn .icon-svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Profile Photo Action Controls */
+.profile-photo-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.btn-sm {
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+/* Group Member Checklist */
+.member-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.member-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--bg-main);
+  cursor: pointer;
+  min-height: 54px;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.member-check-row:hover {
+  background-color: var(--surface-hover);
+}
+
+.member-check-row.is-checked {
+  background-color: var(--green-bg-soft);
+  border-color: var(--sage-light);
+}
+
+.member-check-box {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--forest-green);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 /* Desktop Side Summary Panel option */
 @media (min-width: 1024px) {
   .messages-scroll {

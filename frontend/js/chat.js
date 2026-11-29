@@ -1,6 +1,6 @@
 import { io } from './vendor/socket.io.esm.min.js';
 import { getBackendUrl, STORAGE_KEYS } from './config.js';
-import { usersApi, messagesApi, aiApi } from './api.js';
+import { usersApi, messagesApi, aiApi, groupsApi } from './api.js';
 import {
   state,
   setState,
@@ -27,14 +27,22 @@ let rootEl = null;
 let onLogoutCallback = null;
 let documentClickBound = false;
 
-function renderAvatar(name, avatarUrl, { sizeClass = '', showStatus = false, isOnline = false, isGlobal = false } = {}) {
+// Voice-to-Text (Web Speech API) state
+let speechRecognition = null;
+let isVoiceListening = false;
+let voiceBaseText = '';
+let voiceFinalTranscript = '';
+
+function renderAvatar(name, avatarUrl, { sizeClass = '', showStatus = false, isOnline = false, isGlobal = false, isGroup = false } = {}) {
   const initial = (name || 'A').trim().charAt(0).toUpperCase() || 'A';
-  const extraClass = isGlobal ? 'avatar-global' : '';
+  const extraClass = isGlobal ? 'avatar-global' : isGroup ? 'avatar-group' : '';
   const inner = isGlobal && !avatarUrl
     ? icon('globe')
-    : avatarUrl
-      ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(name)}" class="avatar-img" />`
-      : escapeHtml(initial);
+    : isGroup && !avatarUrl
+      ? icon('users')
+      : avatarUrl
+        ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(name)}" class="avatar-img" />`
+        : escapeHtml(initial);
 
   return `
     <div class="avatar ${sizeClass} ${extraClass}">
@@ -103,6 +111,15 @@ async function fetchAiAvailability() {
     state.aiStatus = res;
   } catch {
     // Non-blocking
+  }
+}
+
+async function fetchUserGroups() {
+  try {
+    const groups = await groupsApi.list();
+    state.groups = Array.isArray(groups) ? groups : [];
+  } catch (err) {
+    console.error('Failed to load groups:', err);
   }
 }
 
@@ -252,6 +269,47 @@ function connectSocket() {
       renderWorkspace();
     }
   });
+
+  socket.on('group_created', (group) => {
+    if (!group?._id) return;
+    if (!state.groups.some((g) => g._id === group._id)) {
+      state.groups = [group, ...state.groups];
+      if (group.creator?._id !== state.myId) {
+        showToast(`Added to group "${group.name}"`, 'info');
+      }
+      updateSidebarList();
+      updateMobileTabViews();
+    }
+  });
+
+  socket.on('group_updated', (updatedGroup) => {
+    if (!updatedGroup?._id) return;
+    const exists = state.groups.some((g) => g._id === updatedGroup._id);
+    state.groups = exists
+      ? state.groups.map((g) => (g._id === updatedGroup._id ? updatedGroup : g))
+      : [updatedGroup, ...state.groups];
+
+    if (state.selectedChat?.groupId === updatedGroup._id) {
+      const fresh = getAllContacts().find((c) => c.groupId === updatedGroup._id);
+      if (fresh) state.selectedChat = fresh;
+      updateChatHeader();
+    }
+    updateSidebarList();
+    updateMobileTabViews();
+  });
+
+  socket.on('group_removed', (groupId) => {
+    if (!groupId) return;
+    state.groups = state.groups.filter((g) => g._id !== groupId);
+    if (state.selectedChat?.groupId === groupId) {
+      state.selectedChat = null;
+      state.mobileChatOpen = false;
+      updateShellClasses();
+      updateChatViewOnly();
+    }
+    updateSidebarList();
+    updateMobileTabViews();
+  });
 }
 
 function compressProfileImage(file) {
@@ -293,11 +351,13 @@ async function handleSaveProfile(nameValue, avatarValue) {
     return false;
   }
   try {
-    const res = await usersApi.updateProfile(state.myEmail, cleanName, avatarValue);
+    const removeAvatar = !avatarValue;
+    const res = await usersApi.updateProfile(state.myEmail, cleanName, avatarValue || '', removeAvatar);
     const updatedName = res?.user?.name || cleanName;
-    const updatedAvatar = typeof res?.user?.avatar === 'string' ? res.user.avatar : avatarValue;
+    const updatedAvatar = typeof res?.user?.avatar === 'string' ? res.user.avatar : (avatarValue || '');
     localStorage.setItem(STORAGE_KEYS.USER_NAME, updatedName);
     if (updatedAvatar) localStorage.setItem(STORAGE_KEYS.USER_PIC, updatedAvatar);
+    else localStorage.removeItem(STORAGE_KEYS.USER_PIC);
     state.myName = updatedName;
     state.myProfilePic = updatedAvatar;
     showToast('Profile saved.', 'success');
@@ -305,6 +365,24 @@ async function handleSaveProfile(nameValue, avatarValue) {
     return true;
   } catch (err) {
     showToast(err.message || 'Failed to update profile.', 'error');
+    return false;
+  }
+}
+
+async function handleDeleteProfilePic(currentNameValue) {
+  const cleanName = (currentNameValue || state.myName || 'Agent').trim();
+  try {
+    await usersApi.updateProfile(state.myEmail, cleanName, '', true);
+    localStorage.removeItem(STORAGE_KEYS.USER_PIC);
+    state.myProfilePic = '';
+    if (cleanName) {
+      state.myName = cleanName;
+      localStorage.setItem(STORAGE_KEYS.USER_NAME, cleanName);
+    }
+    showToast('Profile picture removed.', 'info');
+    return true;
+  } catch (err) {
+    showToast(err.message || 'Failed to remove profile picture.', 'error');
     return false;
   }
 }
@@ -412,8 +490,8 @@ function openProfileModal() {
     iconName: 'user',
     bodyHtml: `
       <form id="profile-modal-form" style="display:flex;flex-direction:column;gap:16px;">
-        <div style="display:flex;align-items:center;gap:16px;">
-          <div style="position:relative;cursor:pointer;" id="modal-avatar-trigger" title="Change profile photo">
+        <div style="display:flex;align-items:flex-start;gap:16px;">
+          <div style="position:relative;cursor:pointer;flex-shrink:0;" id="modal-avatar-trigger" title="Change profile photo">
             <div id="modal-avatar-preview">
               ${renderAvatar(state.myName, state.myProfilePic, { sizeClass: 'avatar-xl' })}
             </div>
@@ -425,8 +503,18 @@ function openProfileModal() {
           <div style="min-width:0;flex:1;">
             <div style="font-family:var(--font-heading);font-size:16px;font-weight:600;color:var(--deep-slate);">${escapeHtml(state.myName)}</div>
             <div style="font-size:13px;color:var(--text-secondary);word-break:break-all;">${escapeHtml(state.myEmail)}</div>
-            <div style="margin-top:6px;">
-              <span class="badge-pill is-sage">${icon('checkCircle')} Verified Account</span>
+            <div class="profile-photo-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="modal-upload-photo-btn">
+                ${icon('camera')} Change Photo
+              </button>
+              <button
+                type="button"
+                class="btn btn-danger-soft btn-sm"
+                id="modal-remove-photo-btn"
+                ${state.myProfilePic ? '' : 'style="display:none;"'}
+              >
+                ${icon('trash')} Remove Photo
+              </button>
             </div>
           </div>
         </div>
@@ -448,10 +536,17 @@ function openProfileModal() {
       let pendingAvatar = state.myProfilePic;
       const fileInput = card.querySelector('#modal-avatar-input');
       const trigger = card.querySelector('#modal-avatar-trigger');
+      const uploadBtn = card.querySelector('#modal-upload-photo-btn');
+      const removeBtn = card.querySelector('#modal-remove-photo-btn');
       const previewEl = card.querySelector('#modal-avatar-preview');
       const nameInput = card.querySelector('#modal-name-input');
 
+      const syncRemoveVisibility = () => {
+        if (removeBtn) removeBtn.style.display = pendingAvatar ? 'inline-flex' : 'none';
+      };
+
       trigger?.addEventListener('click', () => fileInput?.click());
+      uploadBtn?.addEventListener('click', () => fileInput?.click());
       fileInput?.addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -460,8 +555,33 @@ function openProfileModal() {
           if (previewEl) {
             previewEl.innerHTML = renderAvatar(nameInput?.value || state.myName, pendingAvatar, { sizeClass: 'avatar-xl' });
           }
+          syncRemoveVisibility();
         } catch (err) {
           showToast(err.message || 'Could not process image.', 'error');
+        }
+      });
+
+      removeBtn?.addEventListener('click', async () => {
+        removeBtn.disabled = true;
+        const ok = await handleDeleteProfilePic(nameInput?.value);
+        removeBtn.disabled = false;
+        if (ok) {
+          pendingAvatar = '';
+          if (previewEl) {
+            previewEl.innerHTML = renderAvatar(nameInput?.value || state.myName, '', { sizeClass: 'avatar-xl' });
+          }
+          syncRemoveVisibility();
+          // Refresh sidebar profile footer without closing the modal
+          const sidebarProfile = rootEl?.querySelector('#open-profile-modal-btn');
+          if (sidebarProfile) {
+            sidebarProfile.innerHTML = `
+              ${renderAvatar(state.myName, '', { showStatus: true, isOnline: true })}
+              <div class="profile-text">
+                <div class="profile-name">${escapeHtml(state.myName)}</div>
+                <div class="profile-email">${escapeHtml(state.myEmail)}</div>
+              </div>
+            `;
+          }
         }
       });
 
@@ -482,8 +602,266 @@ function openProfileModal() {
   });
 }
 
+function openCreateGroupModal() {
+  const friends = state.friends || [];
+  if (friends.length === 0) {
+    showToast('Add at least one friend first to create a group chat.', 'info');
+    return;
+  }
+
+  const selectedIds = new Set();
+  let filterQuery = '';
+
+  openModal({
+    title: 'Create Group Chat',
+    iconName: 'users',
+    bodyHtml: `
+      <form id="create-group-form" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="field-group">
+          <label class="field-label" for="group-name-input">Group Name</label>
+          <input id="group-name-input" type="text" required maxlength="60" class="text-input" placeholder="e.g. Weekend Trip, Design Team" />
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="group-desc-input">Description (optional)</label>
+          <input id="group-desc-input" type="text" maxlength="200" class="text-input" placeholder="What is this group about?" />
+        </div>
+
+        <div class="field-group">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <label class="field-label" for="group-friend-search">Select Friends</label>
+            <span class="badge-pill is-sage" id="group-selected-count">0 selected</span>
+          </div>
+          <div class="input-wrap">
+            <span class="input-icon">${icon('search')}</span>
+            <input id="group-friend-search" type="search" class="text-input has-left-icon" placeholder="Filter friends..." />
+          </div>
+          <div class="member-checklist" id="group-member-checklist"></div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:4px;">
+          <button type="button" class="btn btn-secondary" data-group-cancel>Cancel</button>
+          <button type="submit" class="btn btn-primary" id="create-group-submit-btn">Create Group</button>
+        </div>
+      </form>
+    `,
+    onMount: (card) => {
+      const checklistEl = card.querySelector('#group-member-checklist');
+      const countEl = card.querySelector('#group-selected-count');
+      const searchEl = card.querySelector('#group-friend-search');
+
+      const renderFriendsList = () => {
+        if (!checklistEl) return;
+        const q = filterQuery.trim().toLowerCase();
+        const filtered = friends.filter((f) => {
+          if (!q) return true;
+          return (f.name || '').toLowerCase().includes(q) || (f.email || '').toLowerCase().includes(q);
+        });
+        if (filtered.length === 0) {
+          checklistEl.innerHTML = '<p class="empty-state-desc" style="padding:14px 4px;text-align:center;">No friends match your filter.</p>';
+          return;
+        }
+        checklistEl.innerHTML = filtered.map((f) => {
+          const checked = selectedIds.has(f._id);
+          const online = isContactOnline(f);
+          return `
+            <label class="member-check-row ${checked ? 'is-checked' : ''}" data-member-row="${escapeHtml(f._id)}">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                ${renderAvatar(f.name, f.avatar, { sizeClass: 'avatar-sm', showStatus: true, isOnline: online })}
+                <div style="min-width:0;">
+                  <div style="font-family:var(--font-heading);font-weight:600;color:var(--deep-slate);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name || 'Agent')}</div>
+                  <div style="font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.email)}</div>
+                </div>
+              </div>
+              <input type="checkbox" class="member-check-box" value="${escapeHtml(f._id)}" ${checked ? 'checked' : ''} />
+            </label>
+          `;
+        }).join('');
+
+        checklistEl.querySelectorAll('.member-check-box').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const id = cb.value;
+            if (cb.checked) selectedIds.add(id);
+            else selectedIds.delete(id);
+            cb.closest('.member-check-row')?.classList.toggle('is-checked', cb.checked);
+            if (countEl) countEl.textContent = `${selectedIds.size} selected`;
+          });
+        });
+      };
+
+      renderFriendsList();
+
+      searchEl?.addEventListener('input', (e) => {
+        filterQuery = e.target.value;
+        renderFriendsList();
+      });
+
+      card.querySelector('[data-group-cancel]')?.addEventListener('click', closeModal);
+
+      card.querySelector('#create-group-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = card.querySelector('#group-name-input')?.value.trim() || '';
+        const description = card.querySelector('#group-desc-input')?.value.trim() || '';
+        const submitBtn = card.querySelector('#create-group-submit-btn');
+
+        if (!name) {
+          showToast('Please enter a group name.', 'error');
+          return;
+        }
+        if (selectedIds.size === 0) {
+          showToast('Select at least one friend to add to the group.', 'error');
+          return;
+        }
+
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+          const created = await groupsApi.create({
+            name,
+            description,
+            memberIds: Array.from(selectedIds)
+          });
+          if (!state.groups.some((g) => g._id === created._id)) {
+            state.groups = [created, ...state.groups];
+          }
+          closeModal();
+          showToast(`Group "${created.name}" created!`, 'success');
+          const groupContact = getAllContacts().find((c) => c.groupId === created._id);
+          if (groupContact) {
+            state.mobileTab = 'chats';
+            selectConversation(groupContact);
+          } else {
+            updateSidebarList();
+          }
+        } catch (err) {
+          showToast(err.message || 'Could not create group.', 'error');
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      });
+    }
+  });
+}
+
+function openGroupInfoModal(groupContact) {
+  if (!groupContact?.groupId) return;
+  const currentGroup = state.groups.find((g) => g._id === groupContact.groupId) || groupContact;
+  const members = Array.isArray(currentGroup.members) ? currentGroup.members : [];
+  const memberIdSet = new Set(members.map((m) => m._id));
+  const addableFriends = (state.friends || []).filter((f) => !memberIdSet.has(f._id));
+  const creatorId = currentGroup.creator?._id || currentGroup.creator;
+
+  openModal({
+    title: 'Group Info & Members',
+    iconName: 'users',
+    bodyHtml: `
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          ${renderAvatar(currentGroup.name, currentGroup.avatar, { sizeClass: 'avatar-lg', isGroup: true })}
+          <div style="min-width:0;flex:1;">
+            <div style="font-family:var(--font-heading);font-size:17px;font-weight:600;color:var(--deep-slate);">${escapeHtml(currentGroup.name)}</div>
+            ${currentGroup.description ? `<div style="font-size:13px;color:var(--text-secondary);margin-top:2px;">${escapeHtml(currentGroup.description)}</div>` : ''}
+            <div style="margin-top:6px;">
+              <span class="badge-pill is-sage">${members.length} members</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="field-label" style="margin-bottom:8px;">Members</div>
+          <div class="request-list" style="max-height:200px;overflow-y:auto;">
+            ${members.map((m) => {
+              const online = m._id === state.myId || state.onlineUserIds.includes(m._id);
+              const isCreator = creatorId && m._id === creatorId;
+              return `
+                <div class="request-card">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    ${renderAvatar(m.name, m.avatar, { sizeClass: 'avatar-sm', showStatus: true, isOnline: online })}
+                    <div style="min-width:0;">
+                      <div style="font-weight:600;color:var(--deep-slate);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        ${escapeHtml(m.name || 'Agent')}${m._id === state.myId ? ' (You)' : ''}
+                      </div>
+                      <div style="font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(m.email)}</div>
+                    </div>
+                  </div>
+                  ${isCreator ? '<span class="badge-pill is-blue">Creator</span>' : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        ${addableFriends.length > 0 ? `
+          <form id="add-group-members-form" style="display:flex;flex-direction:column;gap:8px;padding-top:4px;border-top:1px solid var(--border);">
+            <div class="field-label">Add More Friends</div>
+            <div style="display:flex;gap:8px;">
+              <select id="add-group-friend-select" class="text-input" style="flex:1;min-height:40px;">
+                ${addableFriends.map((f) => `<option value="${escapeHtml(f._id)}">${escapeHtml(f.name)} (${escapeHtml(f.email)})</option>`).join('')}
+              </select>
+              <button type="submit" class="btn btn-primary" style="min-height:40px;">Add</button>
+            </div>
+          </form>
+        ` : ''}
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:6px;border-top:1px solid var(--border);">
+          <button type="button" class="btn btn-danger-soft" id="leave-group-btn">
+            ${icon('logOut')} Leave Group
+          </button>
+          <button type="button" class="btn btn-secondary" data-group-info-close>Close</button>
+        </div>
+      </div>
+    `,
+    onMount: (card) => {
+      card.querySelector('[data-group-info-close]')?.addEventListener('click', closeModal);
+
+      card.querySelector('#add-group-members-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const selectEl = card.querySelector('#add-group-friend-select');
+        const friendId = selectEl?.value;
+        if (!friendId) return;
+        try {
+          const updated = await groupsApi.addMembers(currentGroup._id, [friendId]);
+          state.groups = state.groups.map((g) => (g._id === updated._id ? updated : g));
+          const fresh = getAllContacts().find((c) => c.groupId === updated._id);
+          if (fresh) state.selectedChat = fresh;
+          showToast('Friend added to group!', 'success');
+          closeModal();
+          updateChatHeader();
+          updateSidebarList();
+        } catch (err) {
+          showToast(err.message || 'Could not add friend.', 'error');
+        }
+      });
+
+      card.querySelector('#leave-group-btn')?.addEventListener('click', async () => {
+        const confirmed = await showConfirm({
+          title: 'Leave Group Chat',
+          message: `Leave "${currentGroup.name}"? You will stop receiving messages from this group.`,
+          confirmLabel: 'Leave Group',
+          danger: true
+        });
+        if (!confirmed) return;
+        try {
+          await groupsApi.leave(currentGroup._id);
+          state.groups = state.groups.filter((g) => g._id !== currentGroup._id);
+          if (state.selectedChat?.groupId === currentGroup._id) {
+            state.selectedChat = null;
+            state.mobileChatOpen = false;
+            updateShellClasses();
+            updateChatViewOnly();
+          }
+          updateSidebarList();
+          updateMobileTabViews();
+          showToast('You left the group.', 'info');
+        } catch (err) {
+          showToast(err.message || 'Could not leave group.', 'error');
+        }
+      });
+    }
+  });
+}
+
 function selectConversation(contact) {
   if (!contact) return;
+  stopVoiceInput();
   const roomId = getRoomIdForContact(contact);
   state.selectedChat = contact;
   state.openMessageMenuId = null;
@@ -504,6 +882,7 @@ function selectConversation(contact) {
 }
 
 function exitMobileChat() {
+  stopVoiceInput();
   state.mobileChatOpen = false;
   state.emojiPickerOpen = false;
   state.openMessageMenuId = null;
@@ -552,15 +931,16 @@ function buildConversationListMarkup() {
     const roomId = getRoomIdForContact(contact);
     const isSelected = state.selectedChat?._id === contact._id;
     const isGlobal = contact._id === 'global';
+    const isGroup = Boolean(contact.isGroup);
     const online = isContactOnline(contact);
     const last = state.lastMessageByRoom[roomId];
     const unread = state.unreadByRoom[roomId] || 0;
     const typing = state.typingUsersByRoom[roomId];
 
     const previewText = typing
-      ? 'Typing...'
+      ? (isGroup || isGlobal ? `${typing.userName || 'Someone'} is typing...` : 'Typing...')
       : last?.text
-        ? last.text
+        ? ((isGroup || isGlobal) && last.senderName ? `${last.senderName}: ${last.text}` : last.text)
         : contact.role || 'Tap to message';
 
     return `
@@ -572,7 +952,8 @@ function buildConversationListMarkup() {
         ${renderAvatar(contact.name, contact.avatar, {
           showStatus: !isGlobal,
           isOnline: online,
-          isGlobal
+          isGlobal,
+          isGroup
         })}
         <div class="conversation-meta">
           <div class="conversation-top">
@@ -591,9 +972,12 @@ function buildConversationListMarkup() {
 
 function updateSidebarList() {
   const listEl = rootEl?.querySelector('#conversation-list');
+  const countEl = rootEl?.querySelector('#sidebar-conv-count');
+  const all = getAllContacts();
+  if (countEl) countEl.textContent = String(all.length);
   if (!listEl) return;
   listEl.innerHTML = buildConversationListMarkup();
-  const contactsMap = new Map(getAllContacts().map((c) => [c._id, c]));
+  const contactsMap = new Map(all.map((c) => [c._id, c]));
   listEl.querySelectorAll('[data-contact-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const contact = contactsMap.get(btn.getAttribute('data-contact-id'));
@@ -608,16 +992,23 @@ function updateChatHeader() {
   const contact = state.selectedChat;
   const roomId = getCurrentRoomId();
   const isGlobal = contact._id === 'global';
+  const isGroup = Boolean(contact.isGroup);
   const online = isContactOnline(contact);
   const typing = roomId ? state.typingUsersByRoom[roomId] : null;
+
+  const groupOnlineCount = isGroup
+    ? (contact.members || []).filter((m) => m._id !== state.myId && state.onlineUserIds.includes(m._id)).length
+    : 0;
 
   const statusText = typing
     ? `${typing.userName || 'Contact'} is typing...`
     : isGlobal
       ? 'Public channel • All verified users'
-      : online
-        ? 'Online now'
-        : 'Offline';
+      : isGroup
+        ? `${(contact.members || []).length} members${groupOnlineCount > 0 ? ` • ${groupOnlineCount} online` : ''}`
+        : online
+          ? 'Online now'
+          : 'Offline';
 
   headerEl.innerHTML = `
     <div class="chat-header-left">
@@ -627,7 +1018,8 @@ function updateChatHeader() {
       ${renderAvatar(contact.name, contact.avatar, {
         showStatus: !isGlobal,
         isOnline: online,
-        isGlobal
+        isGlobal,
+        isGroup
       })}
       <div class="chat-peer-info">
         <h2 class="chat-peer-name">${escapeHtml(contact.name)}</h2>
@@ -650,6 +1042,12 @@ function updateChatHeader() {
 
       ${state.openHeaderMenu ? `
         <div class="dropdown-menu" role="menu">
+          ${isGroup ? `
+            <button type="button" class="dropdown-item" id="menu-group-info">
+              ${icon('users')}
+              <span>Group info &amp; members</span>
+            </button>
+          ` : ''}
           <button type="button" class="dropdown-item" id="menu-refresh-chat">
             ${icon('refresh')}
             <span>Refresh messages</span>
@@ -672,6 +1070,11 @@ function updateChatHeader() {
     e.stopPropagation();
     state.openHeaderMenu = !state.openHeaderMenu;
     updateChatHeader();
+  });
+  headerEl.querySelector('#menu-group-info')?.addEventListener('click', () => {
+    state.openHeaderMenu = false;
+    updateChatHeader();
+    openGroupInfoModal(contact);
   });
   headerEl.querySelector('#menu-refresh-chat')?.addEventListener('click', () => {
     state.openHeaderMenu = false;
@@ -831,7 +1234,130 @@ function updateEmojiPickerHost() {
   });
 }
 
+function updateVoiceStatusHost() {
+  const host = rootEl?.querySelector('#voice-status-host');
+  const micBtn = rootEl?.querySelector('#voice-input-btn');
+
+  if (micBtn) {
+    micBtn.classList.toggle('is-listening', isVoiceListening);
+    micBtn.innerHTML = icon(isVoiceListening ? 'micOff' : 'mic');
+    micBtn.setAttribute('aria-label', isVoiceListening ? 'Stop voice input' : 'Start voice input');
+    micBtn.title = isVoiceListening ? 'Stop voice input' : 'Voice to text';
+  }
+
+  if (!host) return;
+  if (!isVoiceListening) {
+    host.innerHTML = '';
+    return;
+  }
+
+  host.innerHTML = `
+    <div class="voice-status-bar" role="status" aria-live="polite">
+      <div class="voice-status-left">
+        <span class="voice-dot" aria-hidden="true"></span>
+        <span>Listening... Speak into your microphone</span>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="stop-voice-btn">Stop</button>
+    </div>
+  `;
+  host.querySelector('#stop-voice-btn')?.addEventListener('click', stopVoiceInput);
+}
+
+function stopVoiceInput() {
+  isVoiceListening = false;
+  if (speechRecognition) {
+    const rec = speechRecognition;
+    speechRecognition = null;
+    try {
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      rec.stop();
+    } catch {
+      // Ignore already-stopped errors
+    }
+  }
+  updateVoiceStatusHost();
+}
+
+function toggleVoiceInput() {
+  if (isVoiceListening) {
+    stopVoiceInput();
+    return;
+  }
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    showToast('Voice input requires Chrome, Edge, or Safari over HTTPS or localhost.', 'info');
+    return;
+  }
+
+  const textarea = rootEl?.querySelector('#composer-textarea');
+  const roomId = getCurrentRoomId();
+  if (!textarea || !roomId) return;
+
+  const existing = textarea.value;
+  voiceBaseText = existing && !/\s$/.test(existing) ? `${existing} ` : existing;
+  voiceFinalTranscript = '';
+
+  const recognition = new SpeechRecognition();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.lang = navigator.language || 'en-US';
+
+  recognition.onresult = (event) => {
+    let interim = '';
+    for (let i = event.resultIndex; i < event.results.length; i += 1) {
+      const piece = event.results[i][0]?.transcript || '';
+      if (event.results[i].isFinal) {
+        voiceFinalTranscript += piece;
+      } else {
+        interim += piece;
+      }
+    }
+    const combined = `${voiceBaseText}${voiceFinalTranscript}${interim}`;
+    textarea.value = combined;
+    state.draftByRoom[roomId] = combined;
+    autoResizeTextarea(textarea);
+    updateSmartRepliesAndAttachments();
+    socket?.emit('typing', roomId);
+    clearTimeout(typingStopTimer);
+    typingStopTimer = setTimeout(() => socket?.emit('stop_typing', roomId), 1800);
+  };
+
+  recognition.onerror = (event) => {
+    const code = event?.error || '';
+    if (code === 'not-allowed' || code === 'service-not-allowed') {
+      showToast('Microphone permission denied. Please allow mic access in browser settings.', 'error');
+    } else if (code === 'no-speech') {
+      showToast('No speech detected. Please try again.', 'info');
+    } else if (code !== 'aborted') {
+      showToast('Voice input stopped due to an audio error.', 'error');
+    }
+    stopVoiceInput();
+  };
+
+  recognition.onend = () => {
+    isVoiceListening = false;
+    speechRecognition = null;
+    updateVoiceStatusHost();
+  };
+
+  try {
+    speechRecognition = recognition;
+    isVoiceListening = true;
+    updateVoiceStatusHost();
+    recognition.start();
+  } catch (err) {
+    speechRecognition = null;
+    isVoiceListening = false;
+    updateVoiceStatusHost();
+    showToast(err?.message || 'Unable to start voice recognition.', 'error');
+  }
+}
+
 function sendCurrentMessage() {
+  stopVoiceInput();
   const textarea = rootEl?.querySelector('#composer-textarea');
   const roomId = getCurrentRoomId();
   if (!state.selectedChat || !roomId || !textarea) return;
@@ -917,6 +1443,7 @@ function updateChatViewOnly() {
     <div class="messages-scroll" id="messages-scroll" role="log" aria-live="polite"></div>
     <div class="composer-area" id="composer-area">
       <div id="emoji-picker-host"></div>
+      <div id="voice-status-host"></div>
       <div id="smart-reply-host"></div>
       <div id="attachment-preview-host"></div>
       <form class="composer-form" id="composer-form">
@@ -933,6 +1460,9 @@ function updateChatViewOnly() {
           rows="1"
           placeholder="Message ${escapeHtml(state.selectedChat.name)}..."
         >${escapeHtml(draft)}</textarea>
+        <button type="button" class="icon-btn" id="voice-input-btn" title="Voice to text" aria-label="Start voice input">
+          ${icon('mic')}
+        </button>
         <button type="button" class="icon-btn" id="smart-reply-btn" title="Generate AI Smart Replies" aria-label="AI Smart Replies">
           ${icon('sparkles')}
         </button>
@@ -947,6 +1477,7 @@ function updateChatViewOnly() {
   updateChatMessages();
   updateSmartRepliesAndAttachments();
   updateEmojiPickerHost();
+  updateVoiceStatusHost();
 
   const textarea = stage.querySelector('#composer-textarea');
   const fileInput = stage.querySelector('#attachment-file-input');
@@ -1008,6 +1539,8 @@ function updateChatViewOnly() {
     fileInput.value = '';
   });
 
+  stage.querySelector('#voice-input-btn')?.addEventListener('click', toggleVoiceInput);
+
   stage.querySelector('#smart-reply-btn')?.addEventListener('click', () => {
     const rId = getCurrentRoomId();
     if (rId) triggerSmartReplies(rId, updateSmartRepliesAndAttachments);
@@ -1024,7 +1557,9 @@ function updateMobileTabViews() {
     contactsView.innerHTML = `
       <header class="mobile-panel-header">
         <h2 class="mobile-panel-title">Contacts</h2>
-        <span class="badge-pill is-sage">${friendsList.length} ${friendsList.length === 1 ? 'Friend' : 'Friends'}</span>
+        <button type="button" class="btn btn-sage btn-sm" id="mobile-create-group-btn" style="min-height:40px;">
+          ${icon('plus')} New Group
+        </button>
       </header>
       <div class="mobile-panel-scroll">
         <div class="mobile-card">
@@ -1085,6 +1620,7 @@ function updateMobileTabViews() {
       </div>
     `;
 
+    contactsView.querySelector('#mobile-create-group-btn')?.addEventListener('click', openCreateGroupModal);
     contactsView.querySelector('#mobile-add-friend-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const input = contactsView.querySelector('#mobile-add-friend-input');
@@ -1126,8 +1662,8 @@ function updateMobileTabViews() {
       </header>
       <div class="mobile-panel-scroll">
         <form class="mobile-card" id="mobile-profile-form">
-          <div style="display:flex;align-items:center;gap:14px;">
-            <div style="position:relative;cursor:pointer;" id="mobile-avatar-trigger">
+          <div style="display:flex;align-items:flex-start;gap:14px;">
+            <div style="position:relative;cursor:pointer;flex-shrink:0;" id="mobile-avatar-trigger">
               <div id="mobile-avatar-preview">${renderAvatar(state.myName, state.myProfilePic, { sizeClass: 'avatar-lg' })}</div>
               <span style="position:absolute;bottom:-2px;right:-2px;width:24px;height:24px;border-radius:99px;background:var(--primary-blue);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid var(--surface-main);">
                 ${icon('camera')}
@@ -1137,6 +1673,19 @@ function updateMobileTabViews() {
             <div style="min-width:0;flex:1;">
               <div style="font-family:var(--font-heading);font-weight:600;color:var(--deep-slate);">${escapeHtml(state.myName)}</div>
               <div style="font-size:12.5px;color:var(--text-secondary);word-break:break-all;">${escapeHtml(state.myEmail)}</div>
+              <div class="profile-photo-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="mobile-upload-photo-btn">
+                  ${icon('camera')} Change Photo
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-danger-soft btn-sm"
+                  id="mobile-remove-photo-btn"
+                  ${state.myProfilePic ? '' : 'style="display:none;"'}
+                >
+                  ${icon('trash')} Remove Photo
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1162,15 +1711,32 @@ function updateMobileTabViews() {
     const mobFile = profileView.querySelector('#mobile-avatar-input');
     const mobPreview = profileView.querySelector('#mobile-avatar-preview');
     const mobName = profileView.querySelector('#mobile-name-input');
+    const mobRemoveBtn = profileView.querySelector('#mobile-remove-photo-btn');
+    const syncMobRemove = () => {
+      if (mobRemoveBtn) mobRemoveBtn.style.display = pendingPic ? 'inline-flex' : 'none';
+    };
     profileView.querySelector('#mobile-avatar-trigger')?.addEventListener('click', () => mobFile?.click());
+    profileView.querySelector('#mobile-upload-photo-btn')?.addEventListener('click', () => mobFile?.click());
     mobFile?.addEventListener('change', async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
       try {
         pendingPic = await compressProfileImage(f);
         if (mobPreview) mobPreview.innerHTML = renderAvatar(mobName?.value || state.myName, pendingPic, { sizeClass: 'avatar-lg' });
+        syncMobRemove();
       } catch (err) {
         showToast(err.message || 'Image error.', 'error');
+      }
+    });
+    mobRemoveBtn?.addEventListener('click', async () => {
+      mobRemoveBtn.disabled = true;
+      const ok = await handleDeleteProfilePic(mobName?.value);
+      mobRemoveBtn.disabled = false;
+      if (ok) {
+        pendingPic = '';
+        if (mobPreview) mobPreview.innerHTML = renderAvatar(mobName?.value || state.myName, '', { sizeClass: 'avatar-lg' });
+        syncMobRemove();
+        updateMobileTabViews();
       }
     });
     profileView.querySelector('#mobile-profile-form')?.addEventListener('submit', async (e) => {
@@ -1231,8 +1797,13 @@ function renderWorkspace() {
         </div>
 
         <div class="sidebar-section-label">
-          <span>Conversations</span>
-          <span>${getAllContacts().length}</span>
+          <span>Conversations (<span id="sidebar-conv-count">${getAllContacts().length}</span>)</span>
+          <div class="sidebar-section-actions">
+            <button type="button" class="sidebar-new-group-btn" id="open-create-group-btn" title="Create group chat with friends">
+              ${icon('plus')}
+              <span>New Group</span>
+            </button>
+          </div>
         </div>
 
         <div class="conversation-list" id="conversation-list" role="list"></div>
@@ -1290,6 +1861,7 @@ function renderWorkspace() {
   updateConnectionBanner();
 
   rootEl.querySelector('#open-notifications-btn')?.addEventListener('click', openNotificationsModal);
+  rootEl.querySelector('#open-create-group-btn')?.addEventListener('click', openCreateGroupModal);
   rootEl.querySelector('#open-profile-modal-btn')?.addEventListener('click', openProfileModal);
   rootEl.querySelector('#desktop-logout-btn')?.addEventListener('click', () => onLogoutCallback?.());
 
@@ -1343,7 +1915,7 @@ export async function mountChatWorkspace(root, { onLogout }) {
 
   renderWorkspace();
   connectSocket();
-  await Promise.all([fetchUserProfile(), fetchAiAvailability()]);
+  await Promise.all([fetchUserProfile(), fetchUserGroups(), fetchAiAvailability()]);
   renderWorkspace();
 
   // Default to Global Group on desktop if nothing selected yet
@@ -1354,6 +1926,7 @@ export async function mountChatWorkspace(root, { onLogout }) {
 }
 
 export function unmountChatWorkspace() {
+  stopVoiceInput();
   if (socket) {
     socket.disconnect();
     socket = null;

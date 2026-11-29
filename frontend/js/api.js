@@ -87,8 +87,23 @@ export const usersApi = {
     request('/api/users/accept', { method: 'POST', body: { myEmail, requesterEmail }, auth: true }),
   declineRequest: (myEmail, requesterEmail) =>
     request('/api/users/decline', { method: 'POST', body: { myEmail, requesterEmail }, auth: true }),
-  updateProfile: (email, name, avatar) =>
-    request('/api/users/update', { method: 'PUT', body: { email, name, avatar }, auth: true })
+  updateProfile: (email, name, avatar, removeAvatar = false) =>
+    request('/api/users/update', { method: 'PUT', body: { email, name, avatar, removeAvatar }, auth: true })
+};
+
+export const groupsApi = {
+  list: () =>
+    request('/api/groups', { method: 'GET', auth: true }),
+  create: ({ name, description = '', memberIds }) =>
+    request('/api/groups', { method: 'POST', body: { name, description, memberIds }, auth: true }),
+  addMembers: (groupId, memberIds) =>
+    request(`/api/groups/${encodeURIComponent(groupId)}/members`, {
+      method: 'POST',
+      body: { memberIds },
+      auth: true
+    }),
+  leave: (groupId) =>
+    request(`/api/groups/${encodeURIComponent(groupId)}/leave`, { method: 'POST', auth: true })
 };
 
 export const messagesApi = {

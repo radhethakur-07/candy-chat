@@ -1,5 +1,8 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Group = require('../models/Group');
+
+const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 
 /**
  * Verifies a JWT token and returns the active verified user record (without secrets).
@@ -27,19 +30,26 @@ async function resolveUserFromToken(token) {
  * Checks whether an authenticated user is authorized to access a given chatId.
  * - 'global': accessible to every authenticated user.
  * - '<idA>_<idB>': accessible only if userId matches one of the two participants.
+ * - 'group_<groupId>': accessible only if userId is a member of that group.
  * @param {string} userId
  * @param {string} chatId
- * @returns {boolean}
+ * @returns {Promise<boolean>}
  */
-function canAccessChat(userId, chatId) {
+async function canAccessChat(userId, chatId) {
     if (!userId || !chatId || typeof chatId !== 'string') return false;
     const normalized = chatId.trim();
     if (normalized === 'global') return true;
 
+    if (normalized.startsWith('group_')) {
+        const groupId = normalized.slice(6);
+        if (!OBJECT_ID_PATTERN.test(groupId)) return false;
+        const membership = await Group.exists({ _id: groupId, members: userId });
+        return Boolean(membership);
+    }
+
     const parts = normalized.split('_');
     if (parts.length !== 2) return false;
-    const objectIdPattern = /^[a-f\d]{24}$/i;
-    if (!objectIdPattern.test(parts[0]) || !objectIdPattern.test(parts[1])) {
+    if (!OBJECT_ID_PATTERN.test(parts[0]) || !OBJECT_ID_PATTERN.test(parts[1])) {
         return false;
     }
     return parts[0] === userId || parts[1] === userId;
@@ -69,15 +79,20 @@ async function authenticateToken(req, res, next) {
 /**
  * Express middleware checking access to req.params.chatId or req.body.chatId.
  */
-function authorizeChatAccess(req, res, next) {
-    const chatId = req.params.chatId || req.body?.chatId;
-    if (!chatId || typeof chatId !== 'string') {
-        return res.status(400).json({ message: 'A valid chatId is required.' });
+async function authorizeChatAccess(req, res, next) {
+    try {
+        const chatId = req.params.chatId || req.body?.chatId;
+        if (!chatId || typeof chatId !== 'string') {
+            return res.status(400).json({ message: 'A valid chatId is required.' });
+        }
+        const allowed = await canAccessChat(req.user?.id, chatId);
+        if (!allowed) {
+            return res.status(403).json({ message: 'Access denied: you are not a participant in this conversation.' });
+        }
+        return next();
+    } catch {
+        return res.status(500).json({ message: 'Unable to verify conversation access.' });
     }
-    if (!canAccessChat(req.user?.id, chatId)) {
-        return res.status(403).json({ message: 'Access denied: you are not a participant in this conversation.' });
-    }
-    return next();
 }
 
 module.exports = {

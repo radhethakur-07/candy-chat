@@ -216,6 +216,18 @@ img {
   color: var(--deep-slate);
 }
 
+.icon-btn.is-listening {
+  background-color: var(--green-bg-soft);
+  color: var(--deep-green);
+  border: 1px solid var(--sage-light);
+  animation: voice-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes voice-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(120, 151, 123, 0.35); }
+  50% { box-shadow: 0 0 0 5px rgba(120, 151, 123, 0); }
+}
+
 .icon-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -342,6 +354,12 @@ img {
   background-color: var(--green-bg-soft);
   color: var(--deep-green);
   border-color: var(--sage-light);
+}
+
+.avatar-group {
+  background-color: var(--powder-blue-soft);
+  color: var(--primary-blue);
+  border-color: var(--powder-blue-border);
 }
 
 .status-dot {

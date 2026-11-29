@@ -27,6 +27,7 @@ export const state = {
   // Contacts & conversations
   friends: [],
   friendRequests: [],
+  groups: [],
   onlineUserIds: [],
   searchQuery: '',
   selectedChat: null, // contact object
@@ -76,6 +77,9 @@ export function setState(patch, reason = 'state') {
 export function getRoomIdForContact(contact, myId = state.myId) {
   if (!contact || !myId) return null;
   if (contact._id === 'global') return 'global';
+  if (contact.isGroup || String(contact._id).startsWith('group_')) {
+    return contact.chatId || (String(contact._id).startsWith('group_') ? contact._id : `group_${contact._id}`);
+  }
   return [myId, contact._id].sort().join('_');
 }
 
@@ -84,8 +88,23 @@ export function getCurrentRoomId() {
 }
 
 export function getAllContacts() {
+  const groupContacts = (state.groups || []).map((g) => ({
+    _id: `group_${g._id}`,
+    groupId: g._id,
+    chatId: `group_${g._id}`,
+    isGroup: true,
+    name: g.name,
+    description: g.description || '',
+    creator: g.creator || null,
+    members: Array.isArray(g.members) ? g.members : [],
+    role: `${Array.isArray(g.members) ? g.members.length : 1} members`,
+    email: 'group',
+    avatar: g.avatar || ''
+  }));
+
   return [
     GLOBAL_CONTACT,
+    ...groupContacts,
     ...state.friends.map((f) => ({ ...f, role: 'Friend' }))
   ];
 }
@@ -93,6 +112,9 @@ export function getAllContacts() {
 export function isContactOnline(contact) {
   if (!contact) return false;
   if (contact._id === 'global') return true;
+  if (contact.isGroup) {
+    return (contact.members || []).some((m) => m._id !== state.myId && state.onlineUserIds.includes(m._id));
+  }
   return state.onlineUserIds.includes(contact._id);
 }
 

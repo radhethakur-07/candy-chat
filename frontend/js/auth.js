@@ -38,13 +38,15 @@ export async function restoreSession() {
       localStorage.setItem(STORAGE_KEYS.USER_NAME, res.user.name || state.myName);
       if (res.user.avatar) {
         localStorage.setItem(STORAGE_KEYS.USER_PIC, res.user.avatar);
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.USER_PIC);
       }
       setState({
         isAuthenticated: true,
         myId: res.user.id || '',
         myEmail: res.user.email || state.myEmail,
         myName: res.user.name || 'Agent',
-        myProfilePic: res.user.avatar || state.myProfilePic
+        myProfilePic: res.user.avatar || ''
       }, 'auth-restored');
       return true;
     }
@@ -73,6 +75,7 @@ export function logoutUser(silent = false) {
     myProfilePic: '',
     friends: [],
     friendRequests: [],
+    groups: [],
     onlineUserIds: [],
     selectedChat: null,
     messagesByRoom: {},

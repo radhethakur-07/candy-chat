@@ -152,10 +152,10 @@ router.post('/decline', async (req, res) => {
     }
 });
 
-// 5. Update Profile (Name & Avatar)
+// 5. Update Profile (Name & Avatar, including avatar deletion)
 router.put('/update', async (req, res) => {
     const email = (req.body?.email || req.user.email || '').trim().toLowerCase();
-    const { name, avatar } = req.body || {};
+    const { name, avatar, removeAvatar } = req.body || {};
 
     if (email !== req.user.email.toLowerCase()) {
         return res.status(403).json({ message: 'You can only update your own profile.' });
@@ -169,7 +169,9 @@ router.put('/update', async (req, res) => {
             const cleanName = name.trim().slice(0, 60);
             if (cleanName) user.name = cleanName;
         }
-        if (typeof avatar === 'string') {
+        if (removeAvatar === true || avatar === null || avatar === '') {
+            user.avatar = '';
+        } else if (typeof avatar === 'string') {
             if (avatar.length > 500000) {
                 return res.status(400).json({ message: 'Avatar image is too large.' });
             }

@@ -8,7 +8,8 @@ Candy Chat is a real-time messaging web application built with a **Node.js / Exp
 
 - **Email & OTP Authentication**: Secure signup with 6-digit email OTP verification, bcrypt password hashing, and JWT-authenticated REST & Socket.IO sessions.
 - **Real-Time Messaging**: Instant 1-on-1 direct messages and a public Global Group channel powered by Socket.IO, with real-time online presence indicators, typing indicators, message deletion, and conversation clearing.
-- **Friends & Profile Management**: Send, accept, and decline friend requests by email, update your display name, and upload compressed profile avatars.
+- **Friends, Groups & Profile Management**: Send, accept, and decline friend requests by email, create private group chats with friends (add members or leave anytime), update your display name, and upload or delete your profile avatar.
+- **Voice-to-Text Input**: Click the microphone button in the message composer to dictate messages directly into the input using the browser Web Speech API.
 - **File & Media Sharing**: Share images (with lightbox preview) and documents (`.pdf`, `.doc`, `.docx`, `.txt`) in real time.
 - **Categorized Emoji Picker**: Built-in emoji picker with 8 categories (`Smileys and emotions`, `People`, `Animals and nature`, `Food and drinks`, `Activities`, `Travel and places`, `Objects`, `Symbols`), keyword search, recently used persistence, and large standalone emoji bubbles.
 - **Google Gemini AI Integration** (`@google/genai` SDK):
@@ -53,11 +54,13 @@ candy-chat/
 │   │   ├── authMiddleware.js
 │   │   └── rateLimiter.js
 │   ├── models/
+│   │   ├── Group.js
 │   │   ├── Message.js
 │   │   └── User.js
 │   ├── routes/
 │   │   ├── aiRoutes.js
 │   │   ├── authRoutes.js
+│   │   ├── groupRoutes.js
 │   │   └── userRoutes.js
 │   └── services/
 │       └── gemini.service.js
@@ -177,12 +180,16 @@ Open `http://localhost:5173` in your browser. You can also deploy the `frontend/
 - `POST /api/auth/login` — Authenticate with email/password and receive a JWT (`7d` expiry).
 - `GET /api/auth/me` *(Bearer JWT)* — Validate session and return current user metadata.
 
-### Users & Friends (`/api/users`) *(Bearer JWT required)*
+### Users, Friends & Groups (`/api/users`, `/api/groups`) *(Bearer JWT required)*
 - `GET /api/users/:email` — Fetch the authenticated user's profile, friends, and friend requests.
 - `POST /api/users/request` — Send a friend request by target email.
 - `POST /api/users/accept` — Accept a pending friend request.
 - `POST /api/users/decline` — Decline a pending friend request.
-- `PUT /api/users/update` — Update display name and compressed avatar.
+- `PUT /api/users/update` — Update display name, upload avatar, or delete existing avatar (`removeAvatar: true` / `avatar: ""`).
+- `GET /api/groups` — List group chats the authenticated user belongs to.
+- `POST /api/groups` — Create a new group chat with selected friends (`{ name, description?, memberIds }`).
+- `POST /api/groups/:groupId/members` — Add friends to an existing group chat.
+- `POST /api/groups/:groupId/leave` — Leave a group chat.
 
 ### Messages (`/api/messages` & Socket.IO) *(Bearer JWT required)*
 - `GET /api/messages/:chatId` — Fetch chronological history for `'global'` or authorized DM room (`<idA>_<idB>`).
