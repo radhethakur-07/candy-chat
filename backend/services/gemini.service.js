@@ -2,20 +2,22 @@ const { GoogleGenAI } = require('@google/genai');
 
 const DEFAULT_MODEL = 'gemini-3.8-flash';
 const FALLBACK_FLASH_MODELS = [
-    'gemini-3.8-flash',
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
+    'gemini-flash-lite-latest',
     'gemini-3-flash-preview',
     'gemini-flash-latest',
-    'gemini-flash-lite-latest',
+    'gemini-2.5-flash-lite',
     'gemini-2.5-flash',
-    'gemini-2.5-flash-lite'
+    'gemini-3.8-flash'
 ];
 const MAX_TRANSLATE_CHARS = 5000;
 const MAX_SUMMARY_CHUNK_CHARS = 18000;
-const MAX_FALLBACK_ATTEMPTS = 8;
+const MAX_FALLBACK_ATTEMPTS = 10;
+const FALLBACK_CACHE_TTL_MS = 15 * 60 * 1000;
+const REQUEST_TIMEOUT_MS = 15000;
 
-let resolvedModelCache = null; // { envSig, model, apiVersion }
+let resolvedModelCache = null; // { envSig, model, apiVersion, expiresAt }
 
 const SUPPORTED_LANGUAGES = [
     'English',
@@ -70,11 +72,20 @@ function getEnvSignature() {
     ].join('|');
 }
 
-function getEffectiveModelName() {
-    if (resolvedModelCache && resolvedModelCache.envSig === getEnvSignature()) {
-        return resolvedModelCache.model;
+function getActiveCachedTarget(envSig = getEnvSignature()) {
+    if (!resolvedModelCache || resolvedModelCache.envSig !== envSig) {
+        return null;
     }
-    return getModelName();
+    if (resolvedModelCache.expiresAt && Date.now() >= resolvedModelCache.expiresAt) {
+        resolvedModelCache = null;
+        return null;
+    }
+    return resolvedModelCache;
+}
+
+function getEffectiveModelName() {
+    const cached = getActiveCachedTarget();
+    return cached ? cached.model : getModelName();
 }
 
 function isConfigured() {
@@ -94,12 +105,13 @@ function getApiKeyOrThrow() {
 }
 
 function createClient(apiKey, apiVersion) {
-    // @google/genai 3.x defaults to v1; explicitly pass apiVersion (default v1beta) so
-    // responseMimeType, systemInstruction, and preview/latest models resolve consistently.
-    const opts = { apiKey };
+    // @google/genai 3.x defaults to v1; explicitly pass apiVersion (default v1beta) and timeout
+    // so responseMimeType, systemInstruction, and preview/lite models resolve quickly.
+    const httpOptions = { timeout: REQUEST_TIMEOUT_MS };
+    const opts = { apiKey, httpOptions };
     if (apiVersion) {
         opts.apiVersion = apiVersion;
-        opts.httpOptions = { apiVersion };
+        httpOptions.apiVersion = apiVersion;
     }
     return new GoogleGenAI(opts);
 }
@@ -143,12 +155,15 @@ function isRateLimitError(status, rawMsg) {
     );
 }
 
-function isOverloadError(status, rawMsg) {
+function isOverloadError(status, rawMsg, errorName = '') {
     return (
         status === 503 ||
+        errorName === 'AbortError' ||
         rawMsg.includes('overloaded') ||
+        rawMsg.includes('high demand') ||
         rawMsg.includes('service unavailable') ||
-        rawMsg.includes('temporarily unavailable')
+        rawMsg.includes('temporarily unavailable') ||
+        rawMsg.includes('timed out')
     );
 }
 
@@ -202,14 +217,14 @@ function mapGeminiError(error, attemptedModel = getModelName()) {
     }
     if (isRateLimitError(status, rawMsg)) {
         return new AiServiceError(
-            'Gemini AI quota or rate limit reached. Please wait a moment and try again.',
+            `Gemini AI quota or rate limit reached${detail ? ` (${detail})` : ''}. Please wait a moment and try again.`,
             429,
             'AI_RATE_LIMITED'
         );
     }
-    if (isOverloadError(status, rawMsg)) {
+    if (isOverloadError(status, rawMsg, error?.name)) {
         return new AiServiceError(
-            'Gemini AI service is temporarily busy. Please try again in a moment.',
+            `Gemini AI service is temporarily busy${attemptedModel ? ` (${attemptedModel})` : ''}${detail ? `: ${detail}` : ''}. Please try again in a moment.`,
             503,
             'AI_UNAVAILABLE'
         );
@@ -271,6 +286,10 @@ async function discoverFlashModels(apiKey, apiVersion) {
     }
 }
 
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function generateJson({ systemInstruction, contents, temperature = 0.3 }) {
     const apiKey = getApiKeyOrThrow();
     const envSig = getEnvSignature();
@@ -283,29 +302,37 @@ async function generateJson({ systemInstruction, contents, temperature = 0.3 }) 
 
     const attempts = [];
     const seen = new Set();
-    const pushAttempt = (model, apiVersion) => {
+    const pushAttempt = (model, apiVersion, isRetry = false) => {
         const cleanModel = normalizeModelName(model);
         if (!cleanModel || !apiVersion) return;
-        const key = `${apiVersion}:${cleanModel}`;
+        const key = `${apiVersion}:${cleanModel}${isRetry ? ':retry' : ''}`;
         if (seen.has(key)) return;
         seen.add(key);
-        attempts.push({ model: cleanModel, apiVersion });
+        attempts.push({ model: cleanModel, apiVersion, isRetry });
     };
 
-    if (resolvedModelCache) {
-        pushAttempt(resolvedModelCache.model, resolvedModelCache.apiVersion);
+    const cachedTarget = getActiveCachedTarget(envSig);
+    if (cachedTarget) {
+        pushAttempt(cachedTarget.model, cachedTarget.apiVersion);
     }
     for (const version of versionsToTry) {
         pushAttempt(configuredModel, version);
     }
 
-    let lastError = null;
+    let reportFailure = null;
     let triedCount = 0;
     let discoveredLoaded = false;
+    let didOverloadRetry = false;
+    const retryDelayRaw = Number(process.env.GEMINI_RETRY_DELAY_MS ?? 450);
+    const retryDelayMs = Number.isFinite(retryDelayRaw) ? Math.min(Math.max(retryDelayRaw, 0), 2000) : 450;
 
     while (attempts.length > 0 && triedCount < MAX_FALLBACK_ATTEMPTS) {
-        const { model, apiVersion } = attempts.shift();
+        const { model, apiVersion, isRetry } = attempts.shift();
         triedCount += 1;
+        if (isRetry && retryDelayMs > 0) {
+            await sleep(retryDelayMs);
+        }
+
         try {
             const ai = createClient(apiKey, apiVersion);
             const response = await ai.models.generateContent({
@@ -318,35 +345,64 @@ async function generateJson({ systemInstruction, contents, temperature = 0.3 }) 
                 }
             });
             const parsed = parseJsonResponse(response?.text);
+            const isFallback = model !== configuredModel;
             if (!resolvedModelCache || resolvedModelCache.model !== model || resolvedModelCache.apiVersion !== apiVersion) {
-                if (model !== configuredModel) {
-                    console.warn(`⚠️ Configured model "${configuredModel}" unavailable; using fallback "${model}" (${apiVersion}).`);
+                if (isFallback) {
+                    console.warn(`⚠️ Primary model "${configuredModel}" unavailable/busy; switched to "${model}" (${apiVersion}).`);
                 }
-                resolvedModelCache = { envSig, model, apiVersion };
+                resolvedModelCache = {
+                    envSig,
+                    model,
+                    apiVersion,
+                    expiresAt: isFallback ? Date.now() + FALLBACK_CACHE_TTL_MS : Infinity
+                };
             }
             return parsed;
         } catch (error) {
             if (error instanceof AiServiceError) throw error;
-            lastError = error;
 
             const status = error?.status || error?.statusCode;
             const rawMsg = String(error?.message || '').toLowerCase();
 
-            // Fail fast on non-model errors (invalid API key, quota/rate limit, server overload)
-            if (isAuthError(status, rawMsg) || isRateLimitError(status, rawMsg) || isOverloadError(status, rawMsg)) {
-                throw mapGeminiError(error, model);
+            if (resolvedModelCache && resolvedModelCache.model === model && resolvedModelCache.apiVersion === apiVersion) {
+                resolvedModelCache = null;
             }
-            if (!isModelUnavailableError(status, rawMsg)) {
+
+            // Authentication errors affect all models equally -> fail immediately
+            if (isAuthError(status, rawMsg)) {
                 throw mapGeminiError(error, model);
             }
 
-            console.warn(`⚠️ Gemini attempt failed for "${model}" (${apiVersion}):`, sanitizeErrorDetail(error?.message || error));
+            const overload = isOverloadError(status, rawMsg, error?.name);
+            const rateLimited = isRateLimitError(status, rawMsg);
+            const modelUnavailable = isModelUnavailableError(status, rawMsg);
 
-            // Discover key-supported models + curated Flash fallbacks once primary attempts exhaust
+            if (!overload && !rateLimited && !modelUnavailable) {
+                throw mapGeminiError(error, model);
+            }
+
+            // Preserve overload/rate-limit diagnosis rather than letting a missing fallback overwrite it with 404
+            if (!reportFailure || (!modelUnavailable && (overload || rateLimited))) {
+                reportFailure = { error, model };
+            }
+
+            console.warn(
+                `⚠️ Gemini attempt failed for "${model}" (${apiVersion}) [status=${status || 'err'}]:`,
+                sanitizeErrorDetail(error?.message || error)
+            );
+
+            // Switching v1beta <-> v1 helps 404/endpoint errors, not capacity/quota limits on the same model
+            if (overload || rateLimited) {
+                for (let i = attempts.length - 1; i >= 0; i -= 1) {
+                    if (attempts[i].model === model) attempts.splice(i, 1);
+                }
+            }
+
+            // Discover key-supported models (Lite models prioritized) once initial attempts exhaust
             if (attempts.length === 0 && !discoveredLoaded) {
                 discoveredLoaded = true;
                 const discovered = await discoverFlashModels(apiKey, versionsToTry[0]);
-                const fallbackPool = [...discovered, ...FALLBACK_FLASH_MODELS];
+                const fallbackPool = discovered.length > 0 ? discovered : FALLBACK_FLASH_MODELS;
                 for (const candidate of fallbackPool) {
                     pushAttempt(candidate, versionsToTry[0]);
                     if (versionsToTry[0] !== 'v1beta') {
@@ -354,10 +410,16 @@ async function generateJson({ systemInstruction, contents, temperature = 0.3 }) 
                     }
                 }
             }
+
+            // Final short backoff retry if all candidates experienced transient 503 overload
+            if (attempts.length === 0 && overload && !didOverloadRetry && triedCount < MAX_FALLBACK_ATTEMPTS) {
+                didOverloadRetry = true;
+                pushAttempt(configuredModel, versionsToTry[0], true);
+            }
         }
     }
 
-    throw mapGeminiError(lastError, configuredModel);
+    throw mapGeminiError(reportFailure?.error, reportFailure?.model || configuredModel);
 }
 
 /**
