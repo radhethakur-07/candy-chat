@@ -1,21 +1,9 @@
 const { GoogleGenAI } = require('@google/genai');
 
-const DEFAULT_MODEL = 'gemini-3.8-flash';
-const FALLBACK_FLASH_MODELS = [
-    'gemini-3.5-flash-lite',
-    'gemini-3.1-flash-lite',
-    'gemini-flash-lite-latest',
-    'gemini-3-flash-preview',
-    'gemini-flash-latest',
-    'gemini-2.5-flash-lite',
-    'gemini-2.5-flash',
-    'gemini-3.8-flash'
-];
 const MAX_TRANSLATE_CHARS = 5000;
 const MAX_SUMMARY_CHUNK_CHARS = 18000;
-const MAX_FALLBACK_ATTEMPTS = 10;
+const DEFAULT_TIMEOUT_MS = 45000;
 const FALLBACK_CACHE_TTL_MS = 15 * 60 * 1000;
-const REQUEST_TIMEOUT_MS = 15000;
 
 let resolvedModelCache = null; // { envSig, model, apiVersion, expiresAt }
 
@@ -60,15 +48,29 @@ function getConfiguredModelName() {
     return normalizeModelName(process.env.GEMINI_MODEL);
 }
 
+function getFallbackModelsFromEnv() {
+    const raw = String(process.env.GEMINI_FALLBACK_MODELS || '').trim();
+    if (!raw) return [];
+    const primary = getConfiguredModelName();
+    return [...new Set(
+        raw
+            .split(',')
+            .map((entry) => normalizeModelName(entry))
+            .filter((entry) => entry && entry !== primary)
+    )];
+}
+
 function getModelName() {
-    return getConfiguredModelName() || DEFAULT_MODEL;
+    return getConfiguredModelName() || null;
 }
 
 function getEnvSignature() {
     return [
         (process.env.GEMINI_API_KEY || '').trim(),
         getConfiguredModelName(),
-        (process.env.GEMINI_API_VERSION || '').trim()
+        String(process.env.GEMINI_FALLBACK_MODELS || '').trim(),
+        (process.env.GEMINI_API_VERSION || '').trim(),
+        (process.env.GEMINI_THINKING_LEVEL || '').trim()
     ].join('|');
 }
 
@@ -89,14 +91,18 @@ function getEffectiveModelName() {
 }
 
 function isConfigured() {
-    return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
+    return Boolean(
+        process.env.GEMINI_API_KEY &&
+        process.env.GEMINI_API_KEY.trim() &&
+        getConfiguredModelName()
+    );
 }
 
 function getApiKeyOrThrow() {
     const apiKey = (process.env.GEMINI_API_KEY || '').trim();
     if (!apiKey) {
         throw new AiServiceError(
-            'Gemini AI is not configured on the server. Set GEMINI_API_KEY in backend/.env to enable AI features.',
+            'Gemini AI is not configured on the server. Set GEMINI_API_KEY in backend/.env or environment variables.',
             503,
             'AI_NOT_CONFIGURED'
         );
@@ -104,10 +110,27 @@ function getApiKeyOrThrow() {
     return apiKey;
 }
 
+function getConfiguredModelOrThrow() {
+    const model = getConfiguredModelName();
+    if (!model) {
+        throw new AiServiceError(
+            'Gemini AI model is not configured on the server. Set GEMINI_MODEL in backend/.env or environment variables.',
+            503,
+            'AI_NOT_CONFIGURED'
+        );
+    }
+    return model;
+}
+
+function getTimeoutMs() {
+    const raw = Number(process.env.GEMINI_TIMEOUT_MS);
+    return Number.isFinite(raw) && raw >= 5000 ? Math.min(raw, 120000) : DEFAULT_TIMEOUT_MS;
+}
+
 function createClient(apiKey, apiVersion) {
-    // @google/genai 3.x defaults to v1; explicitly pass apiVersion (default v1beta) and timeout
-    // so responseMimeType, systemInstruction, and preview/lite models resolve quickly.
-    const httpOptions = { timeout: REQUEST_TIMEOUT_MS };
+    // @google/genai 3.x defaults to v1; explicitly pass apiVersion (default v1beta) and generous timeout
+    // so responseMimeType, systemInstruction, and thinkingConfig behave consistently.
+    const httpOptions = { timeout: getTimeoutMs() };
     const opts = { apiKey, httpOptions };
     if (apiVersion) {
         opts.apiVersion = apiVersion;
@@ -123,6 +146,29 @@ function getApiVersionsToTry() {
     if (!versions.includes('v1beta')) versions.push('v1beta');
     if (!versions.includes('v1')) versions.push('v1');
     return versions;
+}
+
+function buildThinkingConfig(model) {
+    const customLevel = String(process.env.GEMINI_THINKING_LEVEL || '').trim().toUpperCase();
+    if (customLevel && customLevel !== 'AUTO') {
+        if (customLevel === 'OFF' || customLevel === '0') {
+            return { thinkingBudget: 0 };
+        }
+        return { thinkingLevel: customLevel };
+    }
+
+    // Per official Gemini docs: 3.5-flash-lite supports MINIMAL, while 3.8-flash and 4.x
+    // models support LOW as their lowest thinkingLevel (MINIMAL causes 400 on 3.8/4.x).
+    if (/^gemini-2\.5-flash/i.test(model)) {
+        return { thinkingBudget: 0 };
+    }
+    if (/^gemini-3\.[15].*flash-lite/i.test(model) || /flash-lite/i.test(model)) {
+        return { thinkingLevel: 'MINIMAL' };
+    }
+    if (/^gemini-(?:3|4)/i.test(model)) {
+        return { thinkingLevel: 'LOW' };
+    }
+    return null;
 }
 
 function sanitizeErrorDetail(message) {
@@ -155,15 +201,23 @@ function isRateLimitError(status, rawMsg) {
     );
 }
 
-function isOverloadError(status, rawMsg, errorName = '') {
+function isTimeoutError(status, rawMsg, errorName = '') {
+    return (
+        status === 504 ||
+        errorName === 'AbortError' ||
+        rawMsg.includes('deadline_exceeded') ||
+        rawMsg.includes('deadline expired') ||
+        rawMsg.includes('timed out')
+    );
+}
+
+function isOverloadError(status, rawMsg) {
     return (
         status === 503 ||
-        errorName === 'AbortError' ||
         rawMsg.includes('overloaded') ||
         rawMsg.includes('high demand') ||
         rawMsg.includes('service unavailable') ||
-        rawMsg.includes('temporarily unavailable') ||
-        rawMsg.includes('timed out')
+        rawMsg.includes('temporarily unavailable')
     );
 }
 
@@ -222,20 +276,23 @@ function mapGeminiError(error, attemptedModel = getModelName()) {
             'AI_RATE_LIMITED'
         );
     }
-    if (isOverloadError(status, rawMsg, error?.name)) {
+    if (isTimeoutError(status, rawMsg, error?.name)) {
         return new AiServiceError(
-            `Gemini AI service is temporarily busy${attemptedModel ? ` (${attemptedModel})` : ''}${detail ? `: ${detail}` : ''}. Please try again in a moment.`,
+            `Gemini AI timed out on "${attemptedModel || 'configured model'}"${detail ? ` (${detail})` : ''}. Please try again or configure a faster Flash-Lite model in GEMINI_MODEL.`,
+            504,
+            'AI_TIMEOUT'
+        );
+    }
+    if (isOverloadError(status, rawMsg)) {
+        return new AiServiceError(
+            `Gemini AI service is temporarily busy${attemptedModel ? ` on "${attemptedModel}"` : ''}${detail ? ` (${detail})` : ''}. Please try again in a moment.`,
             503,
             'AI_UNAVAILABLE'
         );
     }
     if (isModelUnavailableError(status, rawMsg)) {
-        const envModel = getConfiguredModelName();
-        const sourceDesc = envModel
-            ? `Configured GEMINI_MODEL "${envModel}"`
-            : `Default Gemini model "${attemptedModel || DEFAULT_MODEL}" (GEMINI_MODEL env not set)`;
         return new AiServiceError(
-            `${sourceDesc} is unavailable${detail ? ` (${detail})` : ''}. Check GEMINI_MODEL in server environment variables or backend/.env.`,
+            `Configured GEMINI_MODEL "${attemptedModel || ''}" is unavailable${detail ? ` (${detail})` : ''}. Check GEMINI_MODEL in backend/.env or server environment variables.`,
             502,
             'AI_MODEL_ERROR'
         );
@@ -247,53 +304,15 @@ function mapGeminiError(error, attemptedModel = getModelName()) {
     );
 }
 
-async function discoverFlashModels(apiKey, apiVersion) {
-    try {
-        const ai = createClient(apiKey, apiVersion);
-        if (typeof ai?.models?.list !== 'function') return [];
-        const pager = await ai.models.list({ config: { pageSize: 100 } });
-        const items = [];
-        if (Array.isArray(pager?.page)) {
-            items.push(...pager.page);
-        } else if (pager && typeof pager[Symbol.asyncIterator] === 'function') {
-            for await (const m of pager) {
-                items.push(m);
-                if (items.length >= 100) break;
-            }
-        }
-
-        const excluded = /(embedding|aqa|imagen|veo|lyria|robotics|tts|transcribe|-image|image-preview|nano-banana)/i;
-        const textModels = items
-            .filter((m) => {
-                const actions = m?.supportedActions;
-                if (Array.isArray(actions) && actions.length > 0 && !actions.includes('generateContent')) {
-                    return false;
-                }
-                const id = normalizeModelName(m?.name);
-                return id.startsWith('gemini') && !excluded.test(id);
-            })
-            .map((m) => normalizeModelName(m.name));
-
-        // Prefer curated Flash models available on this API key first, then other discovered Flash/text models
-        const discoveredSet = new Set(textModels);
-        const curatedMatches = FALLBACK_FLASH_MODELS.filter((id) => discoveredSet.has(id));
-        const flashOnly = textModels.filter((id) => id.includes('flash')).reverse();
-        const others = textModels.filter((id) => !id.includes('flash')).reverse();
-        return [...new Set([...curatedMatches, ...flashOnly, ...others])];
-    } catch (listErr) {
-        console.warn('⚠️ Unable to list Gemini models:', sanitizeErrorDetail(listErr?.message || listErr));
-        return [];
-    }
-}
-
 function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function generateJson({ systemInstruction, contents, temperature = 0.3 }) {
     const apiKey = getApiKeyOrThrow();
+    const configuredModel = getConfiguredModelOrThrow();
+    const envFallbacks = getFallbackModelsFromEnv();
     const envSig = getEnvSignature();
-    const configuredModel = getModelName();
     const versionsToTry = getApiVersionsToTry();
 
     if (resolvedModelCache && resolvedModelCache.envSig !== envSig) {
@@ -302,35 +321,47 @@ async function generateJson({ systemInstruction, contents, temperature = 0.3 }) 
 
     const attempts = [];
     const seen = new Set();
-    const pushAttempt = (model, apiVersion, isRetry = false) => {
+    const pushAttempt = (model, apiVersion, { isRetry = false, skipThinkingConfig = false } = {}) => {
         const cleanModel = normalizeModelName(model);
         if (!cleanModel || !apiVersion) return;
-        const key = `${apiVersion}:${cleanModel}${isRetry ? ':retry' : ''}`;
+        const key = `${apiVersion}:${cleanModel}:${isRetry ? 'r' : 'n'}:${skipThinkingConfig ? 'nt' : 'tc'}`;
         if (seen.has(key)) return;
         seen.add(key);
-        attempts.push({ model: cleanModel, apiVersion, isRetry });
+        attempts.push({ model: cleanModel, apiVersion, isRetry, skipThinkingConfig });
     };
 
     const cachedTarget = getActiveCachedTarget(envSig);
     if (cachedTarget) {
         pushAttempt(cachedTarget.model, cachedTarget.apiVersion);
     }
-    for (const version of versionsToTry) {
-        pushAttempt(configuredModel, version);
+
+    for (const model of [configuredModel, ...envFallbacks]) {
+        for (const version of versionsToTry) {
+            pushAttempt(model, version);
+        }
     }
 
     let reportFailure = null;
-    let triedCount = 0;
-    let discoveredLoaded = false;
-    let didOverloadRetry = false;
-    const retryDelayRaw = Number(process.env.GEMINI_RETRY_DELAY_MS ?? 450);
-    const retryDelayMs = Number.isFinite(retryDelayRaw) ? Math.min(Math.max(retryDelayRaw, 0), 2000) : 450;
+    let didTransientRetry = false;
+    const retryDelayRaw = Number(process.env.GEMINI_RETRY_DELAY_MS ?? 600);
+    const retryDelayMs = Number.isFinite(retryDelayRaw) ? Math.min(Math.max(retryDelayRaw, 0), 3000) : 600;
 
-    while (attempts.length > 0 && triedCount < MAX_FALLBACK_ATTEMPTS) {
-        const { model, apiVersion, isRetry } = attempts.shift();
-        triedCount += 1;
+    while (attempts.length > 0) {
+        const { model, apiVersion, isRetry, skipThinkingConfig } = attempts.shift();
         if (isRetry && retryDelayMs > 0) {
             await sleep(retryDelayMs);
+        }
+
+        const config = {
+            systemInstruction,
+            temperature,
+            responseMimeType: 'application/json'
+        };
+        if (!skipThinkingConfig) {
+            const thinkingConfig = buildThinkingConfig(model);
+            if (thinkingConfig) {
+                config.thinkingConfig = thinkingConfig;
+            }
         }
 
         try {
@@ -338,17 +369,13 @@ async function generateJson({ systemInstruction, contents, temperature = 0.3 }) 
             const response = await ai.models.generateContent({
                 model,
                 contents,
-                config: {
-                    systemInstruction,
-                    temperature,
-                    responseMimeType: 'application/json'
-                }
+                config
             });
             const parsed = parseJsonResponse(response?.text);
             const isFallback = model !== configuredModel;
             if (!resolvedModelCache || resolvedModelCache.model !== model || resolvedModelCache.apiVersion !== apiVersion) {
                 if (isFallback) {
-                    console.warn(`⚠️ Primary model "${configuredModel}" unavailable/busy; switched to "${model}" (${apiVersion}).`);
+                    console.warn(`⚠️ Primary GEMINI_MODEL "${configuredModel}" failed; using env fallback "${model}" (${apiVersion}).`);
                 }
                 resolvedModelCache = {
                     envSig,
@@ -368,21 +395,27 @@ async function generateJson({ systemInstruction, contents, temperature = 0.3 }) 
                 resolvedModelCache = null;
             }
 
-            // Authentication errors affect all models equally -> fail immediately
+            // Authentication failures apply globally across all models -> fail immediately
             if (isAuthError(status, rawMsg)) {
                 throw mapGeminiError(error, model);
             }
 
-            const overload = isOverloadError(status, rawMsg, error?.name);
+            // If a custom/future model rejects thinkingConfig, immediately retry the same model without thinkingConfig
+            if (status === 400 && !skipThinkingConfig && (rawMsg.includes('thinking') || rawMsg.includes('thinkinglevel') || rawMsg.includes('thinkingbudget'))) {
+                attempts.unshift({ model, apiVersion, isRetry: false, skipThinkingConfig: true });
+                continue;
+            }
+
+            const timedOut = isTimeoutError(status, rawMsg, error?.name);
+            const overload = isOverloadError(status, rawMsg);
             const rateLimited = isRateLimitError(status, rawMsg);
             const modelUnavailable = isModelUnavailableError(status, rawMsg);
 
-            if (!overload && !rateLimited && !modelUnavailable) {
+            if (!timedOut && !overload && !rateLimited && !modelUnavailable) {
                 throw mapGeminiError(error, model);
             }
 
-            // Preserve overload/rate-limit diagnosis rather than letting a missing fallback overwrite it with 404
-            if (!reportFailure || (!modelUnavailable && (overload || rateLimited))) {
+            if (!reportFailure || (!modelUnavailable && (timedOut || overload || rateLimited))) {
                 reportFailure = { error, model };
             }
 
@@ -391,30 +424,19 @@ async function generateJson({ systemInstruction, contents, temperature = 0.3 }) 
                 sanitizeErrorDetail(error?.message || error)
             );
 
-            // Switching v1beta <-> v1 helps 404/endpoint errors, not capacity/quota limits on the same model
-            if (overload || rateLimited) {
+            // Skip switching v1beta <-> v1 for the exact same model on capacity/timeout/rate-limit errors
+            if (timedOut || overload || rateLimited) {
                 for (let i = attempts.length - 1; i >= 0; i -= 1) {
-                    if (attempts[i].model === model) attempts.splice(i, 1);
-                }
-            }
-
-            // Discover key-supported models (Lite models prioritized) once initial attempts exhaust
-            if (attempts.length === 0 && !discoveredLoaded) {
-                discoveredLoaded = true;
-                const discovered = await discoverFlashModels(apiKey, versionsToTry[0]);
-                const fallbackPool = discovered.length > 0 ? discovered : FALLBACK_FLASH_MODELS;
-                for (const candidate of fallbackPool) {
-                    pushAttempt(candidate, versionsToTry[0]);
-                    if (versionsToTry[0] !== 'v1beta') {
-                        pushAttempt(candidate, 'v1beta');
+                    if (attempts[i].model === model && !attempts[i].isRetry) {
+                        attempts.splice(i, 1);
                     }
                 }
             }
 
-            // Final short backoff retry if all candidates experienced transient 503 overload
-            if (attempts.length === 0 && overload && !didOverloadRetry && triedCount < MAX_FALLBACK_ATTEMPTS) {
-                didOverloadRetry = true;
-                pushAttempt(configuredModel, versionsToTry[0], true);
+            // One short retry on transient 503/504 after all env-configured models have been tried
+            if (attempts.length === 0 && (timedOut || overload) && !didTransientRetry) {
+                didTransientRetry = true;
+                pushAttempt(configuredModel, versionsToTry[0], { isRetry: true });
             }
         }
     }

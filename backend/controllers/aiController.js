@@ -23,7 +23,7 @@ exports.getAiStatus = (req, res) => {
         configured: geminiService.isConfigured(),
         model,
         configuredModel: geminiService.getModelName(),
-        modelSource: process.env.GEMINI_MODEL && process.env.GEMINI_MODEL.trim() ? 'env' : 'default',
+        modelSource: process.env.GEMINI_MODEL && process.env.GEMINI_MODEL.trim() ? 'env' : 'unset',
         supportedLanguages: geminiService.SUPPORTED_LANGUAGES
     });
 };

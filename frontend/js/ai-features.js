@@ -319,7 +319,7 @@ export function renderSmartReplyBarMarkup(chatId) {
 export function renderMobileAiAssistantView(container, { onOpenConversationSummary }) {
   const contacts = getAllContacts();
   const statusConfigured = state.aiStatus?.configured;
-  const modelName = state.aiStatus?.model || 'gemini-3.8-flash';
+  const modelName = state.aiStatus?.model || 'Gemini AI';
 
   container.innerHTML = `
     <header class="mobile-panel-header">
