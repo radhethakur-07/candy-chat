@@ -60,6 +60,22 @@ export const state = {
   smartRepliesByRoom: {}, // roomId -> { loading, error, noReplyNeeded, contextNote, suggestions }
   smartRepliesOpen: false,
 
+  // Conversa AI workspace state
+  conversa: {
+    status: null,
+    conversations: [],
+    activeConversation: null,
+    messages: [],
+    searchQuery: '',
+    pendingAttachments: [],
+    loadingList: false,
+    loadingMessages: false,
+    generating: false,
+    streamingText: '',
+    streamingIntentLabel: '',
+    drawerOpen: false
+  },
+
   // UI & Mobile Navigation
   mobileTab: 'chats', // 'chats' | 'contacts' | 'ai' | 'profile'
   mobileChatOpen: false,

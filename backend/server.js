@@ -14,6 +14,8 @@ const userRoutes = require('./routes/userRoutes');
 const groupRoutes = require('./routes/groupRoutes');
 const messageRoutes = require('./routes/messageRoutes');
 const aiRoutes = require('./routes/aiRoutes');
+const conversaRoutes = require('./routes/ai.routes');
+const billingRoutes = require('./routes/billingRoutes');
 const {
     resolveUserFromToken,
     canAccessChat
@@ -51,7 +53,14 @@ app.use(cors({
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
     credentials: true
 }));
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({
+    limit: '15mb',
+    verify: (req, res, buf) => {
+        if (req.originalUrl && req.originalUrl.startsWith('/api/billing/webhook')) {
+            req.rawBody = buf.toString('utf8');
+        }
+    }
+}));
 
 // --- 3. Health Check Route ---
 app.get('/', (req, res) => {
@@ -64,6 +73,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/groups', groupRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/conversa', conversaRoutes);
+app.use('/api/billing', billingRoutes);
 
 // --- 4b. Debug: Test Brevo Email (preserved) ---
 app.get('/api/test-email', async (req, res) => {

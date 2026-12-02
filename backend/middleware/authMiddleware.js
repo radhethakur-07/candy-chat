@@ -14,7 +14,7 @@ async function resolveUserFromToken(token) {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     if (!decoded || !decoded.id) return null;
 
-    const user = await User.findById(decoded.id).select('_id email name avatar isVerified friends');
+    const user = await User.findById(decoded.id).select('_id email name avatar isVerified friends role');
     if (!user || !user.isVerified) return null;
 
     return {
@@ -22,6 +22,7 @@ async function resolveUserFromToken(token) {
         email: user.email,
         name: user.name || 'Agent',
         avatar: user.avatar || '',
+        role: user.role || 'free',
         friends: (user.friends || []).map((f) => f.toString())
     };
 }
