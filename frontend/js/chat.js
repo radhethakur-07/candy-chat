@@ -10,7 +10,7 @@ import {
   isContactOnline
 } from './state.js';
 import { icon } from './icons.js';
-import { escapeHtml, showToast, openModal, closeModal, showConfirm } from './ui.js';
+import { escapeHtml, showToast, openModal, closeModal, showConfirm, syncThemeToggleButtons } from './ui.js';
 import { renderEmojiPicker } from './emoji-picker.js';
 import {
   openTranslateModal,
@@ -511,7 +511,7 @@ function openNotificationsModal() {
             <div style="display:flex;align-items:center;gap:10px;min-width:0;">
               ${renderAvatar(req.name || 'Agent', req.avatar, { sizeClass: '' })}
               <div style="min-width:0;">
-                <div style="font-family:var(--font-heading);font-weight:600;color:var(--deep-slate);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(req.name || 'Agent')}</div>
+                <div style="font-family:var(--font-heading);font-weight:600;color:var(--text-heading);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(req.name || 'Agent')}</div>
                 <div style="font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(req.email)}</div>
               </div>
             </div>
@@ -562,13 +562,13 @@ function openProfileModal() {
             <div id="modal-avatar-preview">
               ${renderAvatar(state.myName, state.myProfilePic, { sizeClass: 'avatar-xl' })}
             </div>
-            <span style="position:absolute;bottom:-2px;right:-2px;width:28px;height:28px;border-radius:99px;background:var(--primary-blue);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid var(--surface-main);">
+            <span style="position:absolute;bottom:-2px;right:-2px;width:28px;height:28px;border-radius:99px;background:var(--brand-accent);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid var(--surface-main);">
               ${icon('camera')}
             </span>
             <input type="file" id="modal-avatar-input" accept="image/*" class="sr-only" />
           </div>
           <div style="min-width:0;flex:1;">
-            <div style="font-family:var(--font-heading);font-size:16px;font-weight:600;color:var(--deep-slate);">${escapeHtml(state.myName)}</div>
+            <div style="font-family:var(--font-heading);font-size:16px;font-weight:600;color:var(--text-heading);">${escapeHtml(state.myName)}</div>
             <div style="font-size:13px;color:var(--text-secondary);word-break:break-all;">${escapeHtml(state.myEmail)}</div>
             <div class="profile-photo-actions">
               <button type="button" class="btn btn-secondary btn-sm" id="modal-upload-photo-btn">
@@ -736,7 +736,7 @@ function openCreateGroupModal() {
               <div style="display:flex;align-items:center;gap:10px;min-width:0;">
                 ${renderAvatar(f.name, f.avatar, { sizeClass: 'avatar-sm', showStatus: true, isOnline: online })}
                 <div style="min-width:0;">
-                  <div style="font-family:var(--font-heading);font-weight:600;color:var(--deep-slate);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name || 'Agent')}</div>
+                  <div style="font-family:var(--font-heading);font-weight:600;color:var(--text-heading);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name || 'Agent')}</div>
                   <div style="font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.email)}</div>
                 </div>
               </div>
@@ -824,7 +824,7 @@ function openGroupInfoModal(groupContact) {
         <div style="display:flex;align-items:center;gap:12px;">
           ${renderAvatar(currentGroup.name, currentGroup.avatar, { sizeClass: 'avatar-lg', isGroup: true })}
           <div style="min-width:0;flex:1;">
-            <div style="font-family:var(--font-heading);font-size:17px;font-weight:600;color:var(--deep-slate);">${escapeHtml(currentGroup.name)}</div>
+            <div style="font-family:var(--font-heading);font-size:17px;font-weight:600;color:var(--text-heading);">${escapeHtml(currentGroup.name)}</div>
             ${currentGroup.description ? `<div style="font-size:13px;color:var(--text-secondary);margin-top:2px;">${escapeHtml(currentGroup.description)}</div>` : ''}
             <div style="margin-top:6px;">
               <span class="badge-pill is-sage">${members.length} members</span>
@@ -843,13 +843,13 @@ function openGroupInfoModal(groupContact) {
                   <div style="display:flex;align-items:center;gap:10px;min-width:0;">
                     ${renderAvatar(m.name, m.avatar, { sizeClass: 'avatar-sm', showStatus: true, isOnline: online })}
                     <div style="min-width:0;">
-                      <div style="font-weight:600;color:var(--deep-slate);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                      <div style="font-weight:600;color:var(--text-heading);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                         ${escapeHtml(m.name || 'Agent')}${m._id === state.myId ? ' (You)' : ''}
                       </div>
                       <div style="font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(m.email)}</div>
                     </div>
                   </div>
-                  ${isCreator ? '<span class="badge-pill is-blue">Creator</span>' : ''}
+                  ${isCreator ? '<span class="badge-pill is-coral">Creator</span>' : ''}
                 </div>
               `;
             }).join('')}
@@ -1115,7 +1115,7 @@ function updateChatHeader() {
         ${icon('search')}
       </button>
 
-      <button type="button" class="btn btn-sage btn-ai-summary" id="ai-summarize-btn" title="Summarize conversation with Gemini AI">
+      <button type="button" class="btn btn-coral-soft btn-ai-summary" id="ai-summarize-btn" title="Summarize conversation with Gemini AI">
         ${icon('sparkles')}
         <span class="btn-label">AI Summary</span>
       </button>
@@ -1285,7 +1285,7 @@ function openForwardModal(msg) {
                   isGroup: Boolean(c.isGroup)
                 })}
                 <div style="min-width:0;">
-                  <div style="font-family:var(--font-heading);font-weight:600;color:var(--deep-slate);">${escapeHtml(c.name)}</div>
+                  <div style="font-family:var(--font-heading);font-weight:600;color:var(--text-heading);">${escapeHtml(c.name)}</div>
                   <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(c.role || 'Chat')}</div>
                 </div>
               </div>
@@ -1360,7 +1360,7 @@ function openPinnedMessagesModal(roomId) {
           ${pinned.map((m) => `
             <div class="request-card" style="align-items:flex-start;">
               <div style="min-width:0;flex:1;">
-                <div style="font-size:12px;font-weight:600;color:var(--primary-blue);">
+                <div style="font-size:12px;font-weight:600;color:var(--brand-text);">
                   ${escapeHtml(m.senderName || 'Participant')} • ${escapeHtml(m.time || '')}
                 </div>
                 <div style="font-size:13.5px;color:var(--text-main);margin-top:3px;word-break:break-word;">
@@ -1432,7 +1432,7 @@ async function openSavedMessagesModal() {
       return `
         <div class="request-card" style="align-items:flex-start;" data-saved-row="${escapeHtml(m.id)}">
           <div style="min-width:0;flex:1;">
-            <div style="font-size:12px;font-weight:600;color:var(--deep-green);">
+            <div style="font-size:12px;font-weight:600;color:var(--success-text);">
               ${escapeHtml(chatLabel)} • ${escapeHtml(m.senderName || 'Participant')} (${escapeHtml(m.time || '')})
             </div>
             <div style="font-size:13.5px;color:var(--text-main);margin-top:4px;word-break:break-word;">
@@ -1851,7 +1851,12 @@ function updateSmartRepliesAndAttachments() {
   const smartHost = rootEl?.querySelector('#smart-reply-host');
   const attachHost = rootEl?.querySelector('#attachment-preview-host');
   const textarea = rootEl?.querySelector('#composer-textarea');
+  const smartBtn = rootEl?.querySelector('#smart-reply-btn');
   const sendBtn = rootEl?.querySelector('#composer-send-btn');
+
+  if (smartBtn) {
+    smartBtn.classList.toggle('is-active', Boolean(state.smartRepliesOpen));
+  }
 
   if (smartHost) {
     smartHost.innerHTML = renderSmartReplyBarMarkup(roomId);
@@ -2119,6 +2124,7 @@ async function sendCurrentMessage() {
     senderEmail: state.myEmail,
     senderName: state.myName,
     chatId: roomId,
+    createdAt: new Date().toISOString(),
     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     avatar: state.myProfilePic || '',
     attachment: state.selectedFile?.data || null,
@@ -2174,17 +2180,19 @@ function updateChatViewOnly() {
     stage.innerHTML = `
       <div class="stage-welcome">
         <div class="stage-welcome-card">
-          <img src="./assets/logo_.png" alt="Candy Chat" style="width:64px;height:64px;object-fit:contain;" />
-          <h2 style="font-size:22px;font-weight:600;">Welcome, ${escapeHtml(state.myName)}</h2>
-          <p style="font-size:14px;color:var(--text-secondary);line-height:1.6;">
+          <div class="stage-welcome-logo-wrap">
+            <img src="./assets/logo_.png" alt="Candy Chat" class="stage-welcome-logo" />
+          </div>
+          <h2 class="stage-welcome-title">Welcome back, ${escapeHtml(state.myName)}</h2>
+          <p class="stage-welcome-desc">
             Choose a conversation from the sidebar, start a group chat with friends, or open the public Global Group when you’re ready.
           </p>
           <div class="stage-welcome-features">
             <span class="badge-pill is-sage">${icon('users')} ${friendsCount} ${friendsCount === 1 ? 'Friend' : 'Friends'}</span>
-            <span class="badge-pill is-blue">${icon('messageSquare')} ${groupsCount} ${groupsCount === 1 ? 'Group' : 'Groups'}</span>
-            <span class="badge-pill is-blue">${icon('sparkles')} Gemini AI Ready</span>
+            <span class="badge-pill is-coral">${icon('messageSquare')} ${groupsCount} ${groupsCount === 1 ? 'Group' : 'Groups'}</span>
+            <span class="badge-pill is-coral">${icon('sparkles')} Gemini AI Ready</span>
           </div>
-          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:8px;">
+          <div class="stage-welcome-actions">
             <button type="button" class="btn btn-primary" id="welcome-create-group">
               ${icon('plus')} New Group Chat
             </button>
@@ -2350,11 +2358,11 @@ function updateMobileTabViews() {
             <div class="request-list">
               ${state.friendRequests.map((req) => `
                 <div class="request-card">
-                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;overflow:hidden;">
                     ${renderAvatar(req.name || 'Agent', req.avatar)}
-                    <div style="min-width:0;">
-                      <div style="font-weight:600;color:var(--deep-slate);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(req.name || 'Agent')}</div>
-                      <div style="font-size:12px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(req.email)}</div>
+                    <div style="min-width:0;flex:1;overflow:hidden;">
+                      <div class="text-truncate" style="font-weight:600;color:var(--text-heading);">${escapeHtml(req.name || 'Agent')}</div>
+                      <div class="text-truncate" style="font-size:12px;color:var(--text-secondary);">${escapeHtml(req.email)}</div>
                     </div>
                   </div>
                   <div class="request-actions">
@@ -2376,15 +2384,15 @@ function updateMobileTabViews() {
               ${friendsList.map((f) => {
                 const online = isContactOnline(f);
                 return `
-                  <button type="button" class="request-card" style="width:100%;text-align:left;" data-mob-open-friend="${escapeHtml(f._id)}">
-                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                  <button type="button" class="request-card request-card-btn" data-mob-open-friend="${escapeHtml(f._id)}">
+                    <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;overflow:hidden;">
                       ${renderAvatar(f.name, f.avatar, { showStatus: true, isOnline: online })}
-                      <div style="min-width:0;">
-                        <div style="font-family:var(--font-heading);font-weight:600;color:var(--deep-slate);">${escapeHtml(f.name)}</div>
-                        <div style="font-size:12px;color:${online ? 'var(--deep-green)' : 'var(--text-secondary)'};">${online ? 'Online' : escapeHtml(f.email)}</div>
+                      <div style="min-width:0;flex:1;overflow:hidden;">
+                        <div class="text-truncate" style="font-family:var(--font-heading);font-weight:600;color:var(--text-heading);">${escapeHtml(f.name)}</div>
+                        <div class="text-truncate" style="font-size:12px;color:${online ? 'var(--success-text)' : 'var(--text-secondary)'};">${online ? 'Online' : escapeHtml(f.email)}</div>
                       </div>
                     </div>
-                    <span class="badge-pill is-blue">${icon('messageSquare')} Chat</span>
+                    <span class="badge-pill is-coral" style="flex-shrink:0;">${icon('messageSquare')} Chat</span>
                   </button>
                 `;
               }).join('')}
@@ -2439,13 +2447,13 @@ function updateMobileTabViews() {
           <div style="display:flex;align-items:flex-start;gap:14px;">
             <div style="position:relative;cursor:pointer;flex-shrink:0;" id="mobile-avatar-trigger">
               <div id="mobile-avatar-preview">${renderAvatar(state.myName, state.myProfilePic, { sizeClass: 'avatar-lg' })}</div>
-              <span style="position:absolute;bottom:-2px;right:-2px;width:24px;height:24px;border-radius:99px;background:var(--primary-blue);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid var(--surface-main);">
+              <span style="position:absolute;bottom:-2px;right:-2px;width:24px;height:24px;border-radius:99px;background:var(--brand-accent);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid var(--surface-main);">
                 ${icon('camera')}
               </span>
               <input type="file" id="mobile-avatar-input" accept="image/*" class="sr-only" />
             </div>
             <div style="min-width:0;flex:1;">
-              <div style="font-family:var(--font-heading);font-weight:600;color:var(--deep-slate);">${escapeHtml(state.myName)}</div>
+              <div style="font-family:var(--font-heading);font-weight:600;color:var(--text-heading);">${escapeHtml(state.myName)}</div>
               <div style="font-size:12.5px;color:var(--text-secondary);word-break:break-all;">${escapeHtml(state.myEmail)}</div>
               <div class="profile-photo-actions">
                 <button type="button" class="btn btn-secondary btn-sm" id="mobile-upload-photo-btn">
@@ -2472,16 +2480,25 @@ function updateMobileTabViews() {
         </form>
 
         <div class="mobile-card">
-          <h3 style="font-size:14.5px;font-weight:600;">Saved Messages</h3>
-          <p style="font-size:12.5px;color:var(--text-secondary);">View messages you bookmarked across conversations.</p>
+          <h3 class="card-title-sm">Appearance</h3>
+          <p class="card-sub-sm">Switch between Warm Light and Charcoal Dark themes.</p>
+          <button type="button" class="btn btn-secondary btn-block-start" style="min-height:44px;" data-theme-toggle data-theme-label>
+            ${icon('moon')}
+            <span>Dark mode</span>
+          </button>
+        </div>
+
+        <div class="mobile-card">
+          <h3 class="card-title-sm">Saved Messages</h3>
+          <p class="card-sub-sm">View messages you bookmarked across conversations.</p>
           <button type="button" class="btn btn-secondary" id="mobile-saved-msgs-btn" style="min-height:44px;">
             ${icon('bookmark')} Open Saved Messages
           </button>
         </div>
 
         <div class="mobile-card">
-          <h3 style="font-size:14.5px;font-weight:600;">Account Session</h3>
-          <p style="font-size:12.5px;color:var(--text-secondary);">Signed in securely with JWT authentication.</p>
+          <h3 class="card-title-sm">Account Session</h3>
+          <p class="card-sub-sm">Signed in securely with JWT authentication.</p>
           <button type="button" class="btn btn-danger-soft" id="mobile-logout-btn" style="min-height:44px;">
             ${icon('logOut')} Sign Out
           </button>
@@ -2527,6 +2544,7 @@ function updateMobileTabViews() {
     });
     profileView.querySelector('#mobile-saved-msgs-btn')?.addEventListener('click', openSavedMessagesModal);
     profileView.querySelector('#mobile-logout-btn')?.addEventListener('click', () => onLogoutCallback?.());
+    syncThemeToggleButtons();
   }
 }
 
@@ -2544,9 +2562,12 @@ function renderWorkspace() {
             <h1 class="brand-title">Candy Chat</h1>
           </div>
           <div class="header-actions">
-            <span id="socket-status-pill" class="badge-pill ${state.socketConnected ? 'is-sage' : ''}" style="font-size:11px;padding:2px 8px;">
+            <span id="socket-status-pill" class="badge-pill ${state.socketConnected ? 'is-sage' : ''}">
               ${state.socketConnected ? '<span class="inline-status-dot"></span><span>Live</span>' : '<span>Syncing</span>'}
             </span>
+            <button type="button" class="icon-btn theme-toggle-btn" id="theme-toggle-btn" data-theme-toggle title="Toggle dark/light theme" aria-label="Toggle color theme">
+              ${icon('moon')}
+            </button>
             <button type="button" class="icon-btn" id="open-saved-btn" title="Saved Messages" aria-label="Saved messages">
               ${icon('bookmark')}
             </button>
@@ -2645,6 +2666,7 @@ function renderWorkspace() {
   updateChatViewOnly();
   updateMobileTabViews();
   updateConnectionBanner();
+  syncThemeToggleButtons();
 
   rootEl.querySelector('#open-saved-btn')?.addEventListener('click', openSavedMessagesModal);
   rootEl.querySelector('#open-notifications-btn')?.addEventListener('click', openNotificationsModal);

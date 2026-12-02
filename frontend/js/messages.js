@@ -15,6 +15,60 @@ function shouldOpenPopoverDown(btn, container, neededHeight) {
   return spaceAbove < neededHeight && spaceBelow >= spaceAbove;
 }
 
+function getDateLabel(msg, fallbackLabel) {
+  if (!msg?.createdAt) return fallbackLabel || null;
+  const d = new Date(msg.createdAt);
+  if (Number.isNaN(d.getTime())) return fallbackLabel || null;
+
+  const now = new Date();
+  const todayKey = now.toDateString();
+  const yest = new Date(now);
+  yest.setDate(now.getDate() - 1);
+  const dKey = d.toDateString();
+
+  if (dKey === todayKey) return 'Today';
+  if (dKey === yest.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric',
+    year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
+  });
+}
+
+function getSenderSignature(msg, mine) {
+  if (mine) return `me:${state.myId || state.myEmail || 'me'}`;
+  return msg.senderId || msg.senderEmail || msg.senderName || 'other';
+}
+
+function formatRichMessageText(rawText) {
+  const text = String(rawText ?? '');
+  const tokenRe = /(https?:\/\/[^\s<>()]+|`[^`\n]{1,120}`)/g;
+  let out = '';
+  let lastIdx = 0;
+  let match;
+
+  while ((match = tokenRe.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      out += escapeHtml(text.slice(lastIdx, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith('`') && token.endsWith('`')) {
+      out += `<code class="message-inline-code">${escapeHtml(token.slice(1, -1))}</code>`;
+    } else {
+      const cleanUrl = token.replace(/[.,!?;:]+$/, '');
+      const trailing = token.slice(cleanUrl.length);
+      const safeHref = escapeHtml(cleanUrl);
+      out += `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="message-inline-link">${safeHref}</a>${escapeHtml(trailing)}`;
+    }
+    lastIdx = tokenRe.lastIndex;
+  }
+
+  if (lastIdx < text.length) {
+    out += escapeHtml(text.slice(lastIdx));
+  }
+  return out;
+}
+
 function renderAvatarHtml(name, avatarUrl, sizeClass = 'avatar-sm') {
   const initial = (name || 'A').trim().charAt(0).toUpperCase() || 'A';
   if (avatarUrl) {
@@ -83,19 +137,19 @@ function renderTranslationBlock(msg) {
         <div class="translation-header">
           <span class="translation-meta">${icon('languages')} Translating to ${escapeHtml(tr.targetLanguage)}...</span>
         </div>
-        <div class="skeleton" style="height:18px;width:85%;"></div>
+        <div class="skeleton translation-skeleton"></div>
       </div>
     `;
   }
 
   if (tr.error) {
     return `
-      <div class="translation-card" style="background:var(--danger-bg);border-color:var(--danger-border);">
+      <div class="translation-card is-error">
         <div class="translation-header">
-          <span class="translation-meta" style="color:var(--danger-text);">${icon('alertCircle')} Translation failed</span>
+          <span class="translation-meta">${icon('alertCircle')} Translation failed</span>
           <button type="button" class="translation-toggle-btn" data-tr-dismiss="${escapeHtml(msg.id)}">Dismiss</button>
         </div>
-        <div class="translation-body" style="color:var(--danger-text);">${escapeHtml(tr.error)}</div>
+        <div class="translation-body">${escapeHtml(tr.error)}</div>
       </div>
     `;
   }
@@ -108,7 +162,7 @@ function renderTranslationBlock(msg) {
           ${icon('languages')}
           <span>${showingOriginal ? 'Original Text' : `Translated to ${escapeHtml(tr.targetLanguage)}`}</span>
         </span>
-        <div style="display:flex;align-items:center;gap:6px;">
+        <div class="translation-actions">
           <button type="button" class="translation-toggle-btn" data-tr-toggle="${escapeHtml(msg.id)}">
             ${showingOriginal ? 'Show Translation' : 'Show Original'}
           </button>
@@ -139,53 +193,53 @@ function openMobileMessageActionSheet(msg, mine, {
     title: 'Message Actions',
     iconName: 'moreVertical',
     bodyHtml: `
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--bg-main);border:1px solid var(--border);border-radius:var(--radius-md);">
+      <div class="stack-sm">
+        <div class="sheet-react-row">
           ${QUICK_REACTIONS.map((emoji) => `
-            <button type="button" class="quick-reaction-btn" style="width:42px;height:42px;font-size:22px;" data-sheet-react="${emoji}">${emoji}</button>
+            <button type="button" class="quick-reaction-btn sheet-react-btn" data-sheet-react="${emoji}">${emoji}</button>
           `).join('')}
         </div>
 
-        <button type="button" class="btn btn-secondary" style="justify-content:flex-start;min-height:46px;" data-sheet-reply>
+        <button type="button" class="btn btn-secondary btn-block-start" data-sheet-reply>
           ${icon('reply')}
           <span>Reply</span>
         </button>
 
-        <button type="button" class="btn btn-secondary" style="justify-content:flex-start;min-height:46px;" data-sheet-forward>
+        <button type="button" class="btn btn-secondary btn-block-start" data-sheet-forward>
           ${icon('forward')}
           <span>Forward Message</span>
         </button>
 
         ${mine && hasText ? `
-          <button type="button" class="btn btn-secondary" style="justify-content:flex-start;min-height:46px;" data-sheet-edit>
+          <button type="button" class="btn btn-secondary btn-block-start" data-sheet-edit>
             ${icon('edit')}
             <span>Edit Message</span>
           </button>
         ` : ''}
 
-        <button type="button" class="btn btn-secondary" style="justify-content:flex-start;min-height:46px;" data-sheet-pin>
+        <button type="button" class="btn btn-secondary btn-block-start" data-sheet-pin>
           ${icon('pin')}
           <span>${msg.isPinned ? 'Unpin Message' : 'Pin Message'}</span>
         </button>
 
-        <button type="button" class="btn btn-secondary" style="justify-content:flex-start;min-height:46px;" data-sheet-save>
+        <button type="button" class="btn btn-secondary btn-block-start" data-sheet-save>
           ${icon('bookmark')}
           <span>${isSaved ? 'Remove from Saved' : 'Save Message'}</span>
         </button>
 
         ${hasText ? `
-          <button type="button" class="btn btn-secondary" style="justify-content:flex-start;min-height:46px;" data-sheet-translate>
+          <button type="button" class="btn btn-coral-soft btn-block-start" data-sheet-translate>
             ${icon('languages')}
             <span>Translate with AI</span>
           </button>
-          <button type="button" class="btn btn-secondary" style="justify-content:flex-start;min-height:46px;" data-sheet-copy>
+          <button type="button" class="btn btn-secondary btn-block-start" data-sheet-copy>
             ${icon('copy')}
             <span>Copy Text</span>
           </button>
         ` : ''}
 
         ${mine ? `
-          <button type="button" class="btn btn-danger-soft" style="justify-content:flex-start;min-height:46px;" data-sheet-delete>
+          <button type="button" class="btn btn-danger-soft btn-block-start" data-sheet-delete>
             ${icon('trash')}
             <span>Delete Message</span>
           </button>
@@ -263,16 +317,16 @@ export function renderMessageStream(container, {
     container.innerHTML = `
       <div class="message-skeleton-list" aria-label="Loading messages">
         <div class="message-skeleton-row">
-          <div class="skeleton" style="width:32px;height:32px;border-radius:99px;"></div>
-          <div class="skeleton" style="width:55%;height:52px;border-radius:16px;"></div>
+          <div class="skeleton sk-avatar"></div>
+          <div class="skeleton sk-bubble-md"></div>
         </div>
         <div class="message-skeleton-row is-me">
-          <div class="skeleton" style="width:45%;height:44px;border-radius:16px;"></div>
-          <div class="skeleton" style="width:32px;height:32px;border-radius:99px;"></div>
+          <div class="skeleton sk-bubble-sm"></div>
+          <div class="skeleton sk-avatar"></div>
         </div>
         <div class="message-skeleton-row">
-          <div class="skeleton" style="width:32px;height:32px;border-radius:99px;"></div>
-          <div class="skeleton" style="width:62%;height:64px;border-radius:16px;"></div>
+          <div class="skeleton sk-avatar"></div>
+          <div class="skeleton sk-bubble-lg"></div>
         </div>
       </div>
     `;
@@ -281,35 +335,56 @@ export function renderMessageStream(container, {
 
   if (!messages || messages.length === 0) {
     container.innerHTML = `
-      <div class="empty-state" style="margin:auto;">
+      <div class="empty-state message-empty-center">
         <div class="empty-state-icon">${icon('messageSquare')}</div>
         <h3 class="empty-state-title">No messages yet</h3>
         <p class="empty-state-desc">
-          Start the conversation with ${escapeHtml(selectedChat?.name || 'this contact')}. Send a greeting, share an emoji, or attach a file.
+          Start the conversation with ${escapeHtml(selectedChat?.name || 'this contact')}. Send a note, share an emoji, or attach a file.
         </p>
       </div>
     `;
     return;
   }
 
+  let prevDateLabel = null;
+  let prevSenderSig = null;
+
   const rowsHtml = messages.map((msg) => {
     const mine = isMyMessage(msg);
     const senderDisplay = mine ? state.myName : (msg.senderName || selectedChat?.name || 'Contact');
     const avatarSrc = mine ? state.myProfilePic : (msg.avatar || selectedChat?.avatar || '');
     const hasText = Boolean(msg.text && msg.text.trim());
-    const emojiOnly = hasText && !msg.attachment && !msg.replyTo && isEmojiOnlyMessage(msg.text);
+    const emojiOnly = hasText && !msg.attachment && !msg.replyTo && !msg.isForwarded && isEmojiOnlyMessage(msg.text);
     const isMenuOpen = state.openMessageMenuId === msg.id;
     const isReactOpen = state.openReactionPickerMsgId === msg.id;
     const isSaved = (msg.savedBy || []).includes(state.myId);
     const isHighlighted = state.highlightedMsgId === msg.id;
 
+    const dateLabel = getDateLabel(msg, prevDateLabel);
+    const showDateSep = Boolean(dateLabel && dateLabel !== prevDateLabel);
+    const senderSig = getSenderSignature(msg, mine);
+    const isGroupedWithPrev = !showDateSep && prevSenderSig === senderSig;
+
+    prevDateLabel = dateLabel || prevDateLabel;
+    prevSenderSig = senderSig;
+
     return `
-      <article class="message-row ${mine ? 'is-me' : 'is-other'} ${isHighlighted ? 'is-highlighted' : ''}" data-msg-id="${escapeHtml(msg.id)}">
-        ${!mine ? `<span class="message-sender-label">${escapeHtml(senderDisplay)}</span>` : ''}
+      ${showDateSep ? `
+        <div class="message-date-divider" role="separator">
+          <span>${escapeHtml(dateLabel)}</span>
+        </div>
+      ` : ''}
+      <article
+        class="message-row ${mine ? 'is-me' : 'is-other'} ${isGroupedWithPrev ? 'is-grouped' : ''} ${isHighlighted ? 'is-highlighted' : ''}"
+        data-msg-id="${escapeHtml(msg.id)}"
+      >
+        ${!mine && !isGroupedWithPrev ? `<span class="message-sender-label">${escapeHtml(senderDisplay)}</span>` : ''}
         <div class="message-cluster">
-          ${renderAvatarHtml(senderDisplay, avatarSrc, 'avatar-sm')}
+          ${!isGroupedWithPrev
+            ? renderAvatarHtml(senderDisplay, avatarSrc, 'avatar-sm')
+            : '<div class="avatar-spacer" aria-hidden="true"></div>'}
           <div class="message-bubble-wrap">
-            <div class="message-bubble">
+            <div class="message-bubble ${emojiOnly ? 'is-emoji-bubble' : ''}">
               ${msg.isForwarded ? `
                 <div class="message-forwarded-tag">
                   ${icon('forward')}
@@ -326,7 +401,7 @@ export function renderMessageStream(container, {
                 >
                   <span class="message-reply-author">${escapeHtml(msg.replyTo.senderName || 'Participant')}</span>
                   <span class="message-reply-snippet">${escapeHtml(
-                    msg.replyTo.text || (msg.replyTo.fileName ? `📎 ${msg.replyTo.fileName}` : 'Attachment')
+                    msg.replyTo.text || (msg.replyTo.fileName ? `Attachment: ${msg.replyTo.fileName}` : 'Attachment')
                   )}</span>
                 </button>
               ` : ''}
@@ -348,13 +423,13 @@ export function renderMessageStream(container, {
                       class="message-doc-link"
                     >
                       ${icon('fileText')}
-                      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(msg.fileName || 'Download file')}</span>
+                      <span class="text-truncate">${escapeHtml(msg.fileName || 'Download file')}</span>
                     </a>
                   `}
                 </div>
               ` : ''}
               ${hasText ? `
-                <p class="message-text ${emojiOnly ? 'is-emoji-only' : ''}">${escapeHtml(msg.text)}</p>
+                <p class="message-text ${emojiOnly ? 'is-emoji-only' : ''}">${emojiOnly ? escapeHtml(msg.text) : formatRichMessageText(msg.text)}</p>
               ` : ''}
             </div>
             ${renderReactionsRow(msg)}
@@ -420,7 +495,8 @@ export function renderMessageStream(container, {
                 <span>${isSaved ? 'Unsave' : 'Save'}</span>
               </button>
               ${hasText ? `
-                <button type="button" class="dropdown-item" data-msg-translate="${escapeHtml(msg.id)}">
+                <div class="dropdown-divider" role="separator"></div>
+                <button type="button" class="dropdown-item is-ai" data-msg-translate="${escapeHtml(msg.id)}">
                   ${icon('languages')}
                   <span>Translate</span>
                 </button>
@@ -430,6 +506,7 @@ export function renderMessageStream(container, {
                 </button>
               ` : ''}
               ${mine ? `
+                <div class="dropdown-divider" role="separator"></div>
                 <button type="button" class="dropdown-item is-danger" data-msg-delete="${escapeHtml(msg.id)}">
                   ${icon('trash')}
                   <span>Delete</span>
@@ -526,7 +603,7 @@ export function renderMessageStream(container, {
 
       const nextId = state.openMessageMenuId === id ? null : id;
       state.openMessageMenuId = nextId;
-      openPopoverDown = nextId ? shouldOpenPopoverDown(btn, container, 290) : false;
+      openPopoverDown = nextId ? shouldOpenPopoverDown(btn, container, 320) : false;
       onRefreshState();
     });
   });

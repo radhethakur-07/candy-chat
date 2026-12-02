@@ -2,7 +2,7 @@ import { STORAGE_KEYS } from './config.js';
 import { authApi } from './api.js';
 import { state, setState, clearSessionStorage, navigateHash } from './state.js';
 import { icon } from './icons.js';
-import { escapeHtml, showToast } from './ui.js';
+import { escapeHtml, showToast, syncThemeToggleButtons } from './ui.js';
 
 let countdownTimer = null;
 let showPassword = false;
@@ -107,6 +107,22 @@ export function logoutUser(silent = false) {
   }
 }
 
+function setInlineFeedback(root, message = '', type = 'error') {
+  const host = root?.querySelector('#auth-inline-feedback');
+  if (!host) return;
+  if (!message) {
+    host.innerHTML = '';
+    return;
+  }
+  const cls = type === 'success' ? 'is-sage' : 'is-error';
+  host.innerHTML = `
+    <div class="auth-banner ${cls}" role="alert">
+      ${icon(type === 'success' ? 'shieldCheck' : 'info')}
+      <div>${escapeHtml(message)}</div>
+    </div>
+  `;
+}
+
 export function renderAuthView(root, onAuthenticated) {
   const mode = state.authMode;
   const isVerify = mode === 'verify';
@@ -114,169 +130,233 @@ export function renderAuthView(root, onAuthenticated) {
 
   root.innerHTML = `
     <main class="auth-page">
-      <div class="auth-shell">
-        <div style="display:flex;justify-content:flex-start;">
-          <button type="button" class="btn btn-ghost btn-sm" id="auth-back-home-btn" style="padding-left:8px;">
-            ${icon('arrowLeft')}
-            <span>Back to Home</span>
-          </button>
-        </div>
-        <section class="auth-card" aria-label="Candy Chat Authentication">
-          <div class="auth-brand">
-            <div class="auth-logo-wrap">
-              <img src="./assets/logo_.png" alt="Candy Chat logo" class="auth-logo" />
+      <div class="auth-split">
+        <aside class="auth-editorial" aria-hidden="true">
+          <div class="auth-editorial-inner">
+            <div class="auth-editorial-top">
+              <div class="auth-ed-brand">
+                <img src="./assets/logo_.png" alt="" class="auth-ed-logo" />
+                <span>Candy Chat</span>
+              </div>
+              <span class="badge-pill is-coral">${icon('sparkles')} Gemini AI</span>
             </div>
-            <h1 class="auth-title">Candy Chat</h1>
-            <p class="auth-subtitle">
-              ${isVerify
-                ? 'Verify your email address to activate your account'
-                : isSignup
-                  ? 'Create your account to start messaging'
-                  : 'Welcome back — sign in to your conversations'}
-            </p>
-          </div>
 
-          ${!isVerify ? `
-            <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
-              <button
-                type="button"
-                role="tab"
-                aria-selected="${!isSignup}"
-                class="auth-tab ${!isSignup ? 'is-active' : ''}"
-                data-auth-tab="login"
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected="${isSignup}"
-                class="auth-tab ${isSignup ? 'is-active' : ''}"
-                data-auth-tab="signup"
-              >
-                Create Account
-              </button>
+            <div class="auth-ed-copy">
+              <h2 class="auth-ed-title">Talk naturally across languages.</h2>
+              <p class="auth-ed-desc">
+                Real-time direct messages and private groups paired with inline translation, conversation summaries, and context-aware smart replies.
+              </p>
             </div>
-          ` : ''}
 
-          ${isVerify ? `
-            <form class="auth-form" id="otp-verify-form">
-              <div class="auth-banner is-sage">
-                ${icon('shieldCheck')}
-                <div>
-                  Verification code sent to <strong>${escapeHtml(state.authPendingEmail || state.authEmail)}</strong>. Enter the 6-digit OTP below.
+            <div class="auth-ed-preview">
+              <div class="auth-ed-msg is-in">
+                <div class="auth-ed-author">Maya • Design</div>
+                <div class="auth-ed-bubble">On se retrouve à 15h pour finaliser le prototype ?</div>
+                <div class="auth-ed-translation">
+                  <span>${icon('languages')} French → English</span>
+                  <p>Shall we meet at 3 PM to finalize the prototype?</p>
                 </div>
               </div>
+              <div class="auth-ed-msg is-out">
+                <div class="auth-ed-bubble">Works for me — sending the deck notes now.</div>
+                <div class="auth-ed-meta">Delivered • 14:42</div>
+              </div>
+            </div>
 
-              <div class="field-group">
-                <label class="field-label" for="auth-otp-input">6-Digit Verification Code</label>
-                <input
-                  id="auth-otp-input"
-                  type="text"
-                  inputmode="numeric"
-                  autocomplete="one-time-code"
-                  maxlength="6"
-                  required
-                  class="text-input otp-input"
-                  placeholder="000000"
-                />
+            <ul class="auth-ed-points">
+              <li>${icon('check')} Real-time presence, typing &amp; read receipts via Socket.IO</li>
+              <li>${icon('check')} Pin, bookmark, search, forward &amp; react across rooms</li>
+              <li>${icon('check')} Built-in voice-to-text, files &amp; categorized emoji picker</li>
+            </ul>
+          </div>
+        </aside>
+
+        <section class="auth-form-pane">
+          <div class="auth-shell">
+            <div class="auth-top-bar">
+              <button type="button" class="btn btn-ghost btn-sm auth-back-btn" id="auth-back-home-btn">
+                ${icon('arrowLeft')}
+                <span>Back to Home</span>
+              </button>
+              <button
+                type="button"
+                class="icon-btn theme-toggle-btn"
+                data-theme-toggle
+                title="Toggle dark/light theme"
+                aria-label="Toggle color theme"
+              ></button>
+            </div>
+
+            <section class="auth-card" aria-label="Candy Chat Authentication">
+              <div class="auth-brand">
+                <div class="auth-logo-wrap">
+                  <img src="./assets/logo_.png" alt="Candy Chat logo" class="auth-logo" />
+                </div>
+                <h1 class="auth-title">
+                  ${isVerify
+                    ? 'Verify your email'
+                    : isSignup
+                      ? 'Create your account'
+                      : 'Sign in to Candy Chat'}
+                </h1>
+                <p class="auth-subtitle">
+                  ${isVerify
+                    ? 'Enter the 6-digit verification code we sent to activate your workspace.'
+                    : isSignup
+                      ? 'Set up your profile with email OTP verification.'
+                      : 'Welcome back — pick up your conversations right where you left off.'}
+                </p>
               </div>
 
-              <button type="submit" class="btn btn-primary auth-submit" id="auth-submit-btn">
-                <span>Verify &amp; Continue</span>
-                ${icon('arrowRight')}
-              </button>
-
-              <p class="auth-footer-note">
-                Entered the wrong email?
-                <button type="button" class="auth-link-btn" data-auth-tab="signup">Back to Sign Up</button>
-              </p>
-            </form>
-          ` : `
-            <form class="auth-form" id="auth-credentials-form">
-              ${isSignup ? `
-                <div class="field-group">
-                  <label class="field-label" for="auth-name-input">Display Name</label>
-                  <div class="input-wrap">
-                    <span class="input-icon">${icon('user')}</span>
-                    <input
-                      id="auth-name-input"
-                      type="text"
-                      maxlength="50"
-                      class="text-input has-left-icon"
-                      placeholder="How friends see you (optional)"
-                    />
-                  </div>
+              ${!isVerify ? `
+                <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="${!isSignup}"
+                    class="auth-tab ${!isSignup ? 'is-active' : ''}"
+                    data-auth-tab="login"
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="${isSignup}"
+                    class="auth-tab ${isSignup ? 'is-active' : ''}"
+                    data-auth-tab="signup"
+                  >
+                    Create Account
+                  </button>
                 </div>
               ` : ''}
 
-              <div class="field-group">
-                <label class="field-label" for="auth-email-input">Email Address</label>
-                <div class="input-wrap">
-                  <span class="input-icon">${icon('mail')}</span>
-                  <input
-                    id="auth-email-input"
-                    type="email"
-                    required
-                    autocomplete="email"
-                    class="text-input has-left-icon"
-                    placeholder="you@example.com"
-                    value="${escapeHtml(state.authEmail)}"
-                  />
-                </div>
-              </div>
+              ${isVerify ? `
+                <form class="auth-form" id="otp-verify-form" novalidate>
+                  <div class="auth-banner is-sage">
+                    ${icon('shieldCheck')}
+                    <div>
+                      Verification code sent to <strong>${escapeHtml(state.authPendingEmail || state.authEmail)}</strong>. Enter the 6-digit OTP below.
+                    </div>
+                  </div>
 
-              <div class="field-group">
-                <label class="field-label" for="auth-password-input">Password</label>
-                <div class="input-wrap">
-                  <span class="input-icon">${icon('lock')}</span>
-                  <input
-                    id="auth-password-input"
-                    type="${showPassword ? 'text' : 'password'}"
-                    required
-                    minlength="${isSignup ? 6 : 1}"
-                    autocomplete="${isSignup ? 'new-password' : 'current-password'}"
-                    class="text-input has-left-icon has-right-btn"
-                    placeholder="${isSignup ? 'Minimum 6 characters' : 'Enter your password'}"
-                  />
-                  <button
-                    type="button"
-                    class="input-end-btn"
-                    id="toggle-password-btn"
-                    aria-label="${showPassword ? 'Hide password' : 'Show password'}"
-                  >
-                    ${icon(showPassword ? 'eyeOff' : 'eye')}
+                  <div id="auth-inline-feedback" aria-live="polite"></div>
+
+                  <div class="field-group">
+                    <label class="field-label" for="auth-otp-input">6-Digit Verification Code</label>
+                    <input
+                      id="auth-otp-input"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="one-time-code"
+                      maxlength="6"
+                      required
+                      class="text-input otp-input"
+                      placeholder="000000"
+                    />
+                  </div>
+
+                  <button type="submit" class="btn btn-primary auth-submit" id="auth-submit-btn">
+                    <span>Verify &amp; Continue</span>
+                    ${icon('arrowRight')}
                   </button>
-                </div>
-              </div>
 
-              <button type="submit" class="btn btn-primary auth-submit" id="auth-submit-btn">
-                <span>${isSignup ? 'Send Verification Code' : 'Sign In to Candy Chat'}</span>
-                ${icon('arrowRight')}
-              </button>
+                  <p class="auth-footer-note">
+                    Entered the wrong email?
+                    <button type="button" class="auth-link-btn" data-auth-tab="signup">Back to Sign Up</button>
+                  </p>
+                </form>
+              ` : `
+                <form class="auth-form" id="auth-credentials-form">
+                  <div id="auth-inline-feedback" aria-live="polite"></div>
 
-              <p class="auth-footer-note">
-                ${isSignup ? 'Already have an account?' : 'New to Candy Chat?'}
-                <button
-                  type="button"
-                  class="auth-link-btn"
-                  data-auth-tab="${isSignup ? 'login' : 'signup'}"
-                >
-                  ${isSignup ? 'Sign In' : 'Create Account'}
-                </button>
-              </p>
-            </form>
-          `}
+                  ${isSignup ? `
+                    <div class="field-group">
+                      <label class="field-label" for="auth-name-input">Display Name</label>
+                      <div class="input-wrap">
+                        <span class="input-icon">${icon('user')}</span>
+                        <input
+                          id="auth-name-input"
+                          type="text"
+                          maxlength="50"
+                          class="text-input has-left-icon"
+                          placeholder="How friends see you (optional)"
+                        />
+                      </div>
+                    </div>
+                  ` : ''}
+
+                  <div class="field-group">
+                    <label class="field-label" for="auth-email-input">Email Address</label>
+                    <div class="input-wrap">
+                      <span class="input-icon">${icon('mail')}</span>
+                      <input
+                        id="auth-email-input"
+                        type="email"
+                        required
+                        autocomplete="email"
+                        class="text-input has-left-icon"
+                        placeholder="you@example.com"
+                        value="${escapeHtml(state.authEmail)}"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="field-group">
+                    <label class="field-label" for="auth-password-input">Password</label>
+                    <div class="input-wrap">
+                      <span class="input-icon">${icon('lock')}</span>
+                      <input
+                        id="auth-password-input"
+                        type="${showPassword ? 'text' : 'password'}"
+                        required
+                        minlength="${isSignup ? 6 : 1}"
+                        autocomplete="${isSignup ? 'new-password' : 'current-password'}"
+                        class="text-input has-left-icon has-right-btn"
+                        placeholder="${isSignup ? 'Minimum 6 characters' : 'Enter your password'}"
+                      />
+                      <button
+                        type="button"
+                        class="input-end-btn"
+                        id="toggle-password-btn"
+                        aria-label="${showPassword ? 'Hide password' : 'Show password'}"
+                      >
+                        ${icon(showPassword ? 'eyeOff' : 'eye')}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button type="submit" class="btn btn-primary auth-submit" id="auth-submit-btn">
+                    <span>${isSignup ? 'Send Verification Code' : 'Sign In to Candy Chat'}</span>
+                    ${icon('arrowRight')}
+                  </button>
+
+                  <p class="auth-footer-note">
+                    ${isSignup ? 'Already have an account?' : 'New to Candy Chat?'}
+                    <button
+                      type="button"
+                      class="auth-link-btn"
+                      data-auth-tab="${isSignup ? 'login' : 'signup'}"
+                    >
+                      ${isSignup ? 'Sign In' : 'Create Account'}
+                    </button>
+                  </p>
+                </form>
+              `}
+            </section>
+
+            <div class="auth-trust-strip">
+              <span class="auth-trust-item">${icon('shieldCheck')} Email OTP Verified</span>
+              <span class="auth-trust-item">${icon('sparkles')} Gemini AI Ready</span>
+              <span class="auth-trust-item">${icon('messageSquare')} Real-Time Messaging</span>
+            </div>
+          </div>
         </section>
-
-        <div class="auth-trust-strip">
-          <span class="auth-trust-item">${icon('shieldCheck')} Email OTP Verified</span>
-          <span class="auth-trust-item">${icon('sparkles')} Gemini AI Ready</span>
-          <span class="auth-trust-item">${icon('messageSquare')} Real-Time Messaging</span>
-        </div>
       </div>
     </main>
   `;
+
+  syncThemeToggleButtons();
 
   root.querySelector('#auth-back-home-btn')?.addEventListener('click', () => {
     navigateHash('#/');
@@ -315,7 +395,11 @@ export function renderAuthView(root, onAuthenticated) {
     const email = emailInput?.value.trim().toLowerCase() || '';
     const password = passwordInput?.value || '';
     const name = nameInput?.value.trim() || '';
-    if (!email || !password) return;
+    setInlineFeedback(root, '');
+    if (!email || !password) {
+      setInlineFeedback(root, 'Please enter both your email address and password.');
+      return;
+    }
 
     state.authEmail = email;
     submitBtn.disabled = true;
@@ -364,7 +448,9 @@ export function renderAuthView(root, onAuthenticated) {
       }
     } catch (error) {
       stopCountdown();
-      showToast(error.message || 'Authentication failed.', 'error');
+      const errMsg = error.message || 'Authentication failed.';
+      setInlineFeedback(root, errMsg);
+      showToast(errMsg, 'error');
       submitBtn.disabled = false;
       submitBtn.innerHTML = `<span>${isSignup ? 'Send Verification Code' : 'Sign In to Candy Chat'}</span>${icon('arrowRight')}`;
     }
@@ -377,9 +463,12 @@ export function renderAuthView(root, onAuthenticated) {
     const submitBtn = root.querySelector('#auth-submit-btn');
     const otp = (otpInput?.value || '').replace(/\s+/g, '');
     const email = state.authPendingEmail || state.authEmail;
+    setInlineFeedback(root, '');
 
     if (otp.length < 6) {
-      showToast('Please enter the full 6-digit verification code.', 'error');
+      const msg = 'Please enter the full 6-digit verification code.';
+      setInlineFeedback(root, msg);
+      showToast(msg, 'error');
       return;
     }
 
@@ -394,7 +483,9 @@ export function renderAuthView(root, onAuthenticated) {
       navigateHash('#/login');
       renderAuthView(root, onAuthenticated);
     } catch (error) {
-      showToast(error.message || 'Invalid or expired OTP.', 'error');
+      const msg = error.message || 'Invalid or expired OTP.';
+      setInlineFeedback(root, msg);
+      showToast(msg, 'error');
       submitBtn.disabled = false;
       submitBtn.innerHTML = `<span>Verify &amp; Continue</span>${icon('arrowRight')}`;
     }

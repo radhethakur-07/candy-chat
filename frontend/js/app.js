@@ -3,7 +3,7 @@ import { setUnauthorizedHandler } from './api.js';
 import { restoreSession, logoutUser, renderAuthView } from './auth.js';
 import { mountChatWorkspace, unmountChatWorkspace } from './chat.js';
 import { renderLandingView } from './landing.js';
-import { showToast } from './ui.js';
+import { showToast, initTheme, toggleTheme, syncThemeToggleButtons } from './ui.js';
 
 const appRoot = document.getElementById('app');
 let mountedView = null; // 'landing' | 'auth' | 'chat'
@@ -51,6 +51,7 @@ function renderActiveView() {
           renderActiveView();
         }
       });
+      syncThemeToggleButtons();
       return;
     }
 
@@ -67,6 +68,7 @@ function renderActiveView() {
         renderActiveView();
       }
     });
+    syncThemeToggleButtons();
     return;
   }
 
@@ -93,6 +95,7 @@ function renderActiveView() {
         renderActiveView();
       }
     });
+    syncThemeToggleButtons();
     return;
   }
 
@@ -102,10 +105,18 @@ function renderActiveView() {
     mountedView = null;
     renderActiveView();
   });
+  syncThemeToggleButtons();
 }
 
 async function bootstrap() {
+  initTheme();
   setupViewportListener();
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-theme-toggle]')) {
+      toggleTheme();
+    }
+  });
 
   setUnauthorizedHandler((msg) => {
     if (!state.isAuthenticated) return;

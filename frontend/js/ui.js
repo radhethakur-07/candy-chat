@@ -1,4 +1,53 @@
+import { STORAGE_KEYS } from './config.js';
+import { state } from './state.js';
 import { icon } from './icons.js';
+
+export function getTheme() {
+  return state.theme === 'dark' ? 'dark' : 'light';
+}
+
+export function syncThemeToggleButtons() {
+  const isDark = getTheme() === 'dark';
+  document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+    btn.innerHTML = `${icon(isDark ? 'sun' : 'moon')}${btn.hasAttribute('data-theme-label') ? `<span>${isDark ? 'Light Mode' : 'Dark Mode'}</span>` : ''}`;
+    btn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+    btn.setAttribute('aria-pressed', String(isDark));
+    btn.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+  });
+}
+
+export function applyTheme(theme) {
+  const normalized = theme === 'dark' ? 'dark' : 'light';
+  state.theme = normalized;
+  document.documentElement.setAttribute('data-theme', normalized);
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', normalized === 'dark' ? '#141514' : '#F7F5F0');
+  }
+  try {
+    localStorage.setItem(STORAGE_KEYS.THEME, normalized);
+  } catch {
+    // Ignore storage quota errors
+  }
+  syncThemeToggleButtons();
+}
+
+export function initTheme() {
+  let saved = 'light';
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.THEME);
+    if (raw === 'dark' || raw === 'light') saved = raw;
+  } catch {
+    // Ignore storage read errors
+  }
+  applyTheme(saved);
+}
+
+export function toggleTheme() {
+  const next = getTheme() === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  return next;
+}
 
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -137,8 +186,8 @@ export function showImageLightbox(src, title = 'Image Preview') {
     title,
     size: 'lg',
     bodyHtml: `
-      <div style="display:flex;justify-content:center;align-items:center;background:var(--bg-main);border-radius:var(--radius-md);padding:12px;">
-        <img src="${escapeHtml(src)}" alt="${escapeHtml(title)}" style="max-height:70dvh;max-width:100%;object-fit:contain;border-radius:var(--radius-sm);" />
+      <div class="lightbox-stage">
+        <img src="${escapeHtml(src)}" alt="${escapeHtml(title)}" class="lightbox-img" />
       </div>
     `,
     footerHtml: `

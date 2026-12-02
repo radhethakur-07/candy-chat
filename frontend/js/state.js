@@ -61,6 +61,7 @@ export const state = {
   smartRepliesOpen: false,
 
   // UI & Mobile Navigation
+  theme: localStorage.getItem(STORAGE_KEYS.THEME) === 'dark' ? 'dark' : 'light',
   mobileTab: 'chats', // 'chats' | 'contacts' | 'ai' | 'profile'
   mobileChatOpen: false,
   socketConnected: false,

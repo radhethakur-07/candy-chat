@@ -18,25 +18,25 @@ export function openTranslateModal(message, chatId, onUpdate) {
     title: 'Translate Message',
     iconName: 'languages',
     bodyHtml: `
-      <div style="display:flex;flex-direction:column;gap:14px;">
-        <div style="padding:10px 12px;background:var(--bg-main);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;color:var(--text-secondary);">
-          <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">Original Message</div>
-          <div style="color:var(--text-main);word-break:break-word;">${escapeHtml(snippet)}</div>
+      <div class="stack-md">
+        <div class="ai-source-box">
+          <div class="ai-source-label">Original Message</div>
+          <div class="ai-source-text">${escapeHtml(snippet)}</div>
         </div>
 
         <div>
-          <div class="field-label" style="margin-bottom:8px;">Select Target Language</div>
+          <div class="field-label ai-field-space">Select Target Language</div>
           <div class="lang-grid">
             ${AI_LANGUAGES.map((lang) => `
               <button type="button" class="lang-option-btn" data-lang-choice="${escapeHtml(lang.name)}">
                 <span>${escapeHtml(lang.name)}</span>
-                <span style="font-size:12px;color:var(--text-secondary);">${escapeHtml(lang.native)}</span>
+                <span class="lang-native">${escapeHtml(lang.native)}</span>
               </button>
             `).join('')}
           </div>
         </div>
 
-        <form id="custom-lang-form" class="add-friend-form" style="padding-top:4px;">
+        <form id="custom-lang-form" class="add-friend-form">
           <input
             type="text"
             id="custom-lang-input"
@@ -44,7 +44,7 @@ export function openTranslateModal(message, chatId, onUpdate) {
             maxlength="40"
             placeholder="Or type another language (e.g. Italian, Korean)..."
           />
-          <button type="submit" class="btn btn-secondary add-friend-btn">Translate</button>
+          <button type="submit" class="btn btn-primary add-friend-btn">Translate</button>
         </form>
       </div>
     `,
@@ -140,15 +140,15 @@ export async function openSummaryModal(chatId, chatName) {
     iconName: 'sparkles',
     size: 'lg',
     bodyHtml: `
-      <div style="display:flex;flex-direction:column;gap:14px;padding:6px 0;" id="ai-summary-body">
-        <div style="display:flex;align-items:center;gap:10px;color:var(--text-secondary);">
+      <div class="stack-md" id="ai-summary-body">
+        <div class="ai-loading-row">
           <div class="spinner spinner-sm"></div>
           <span>Analyzing conversation messages with Gemini AI...</span>
         </div>
-        <div class="skeleton" style="height:68px;"></div>
-        <div class="skeleton" style="height:24px;width:72%;"></div>
-        <div class="skeleton" style="height:24px;width:85%;"></div>
-        <div class="skeleton" style="height:24px;width:60%;"></div>
+        <div class="skeleton sk-card-md"></div>
+        <div class="skeleton sk-line-md"></div>
+        <div class="skeleton sk-line-lg"></div>
+        <div class="skeleton sk-line-sm"></div>
       </div>
     `,
     footerHtml: `
@@ -168,13 +168,13 @@ export async function openSummaryModal(chatId, chatName) {
     if (refreshBtn) refreshBtn.disabled = true;
     if (bodyEl) {
       bodyEl.innerHTML = `
-        <div style="display:flex;align-items:center;gap:10px;color:var(--text-secondary);">
+        <div class="ai-loading-row">
           <div class="spinner spinner-sm"></div>
           <span>Generating concise conversation summary...</span>
         </div>
-        <div class="skeleton" style="height:68px;"></div>
-        <div class="skeleton" style="height:24px;width:72%;"></div>
-        <div class="skeleton" style="height:24px;width:85%;"></div>
+        <div class="skeleton sk-card-md"></div>
+        <div class="skeleton sk-line-md"></div>
+        <div class="skeleton sk-line-lg"></div>
       `;
     }
 
@@ -187,8 +187,8 @@ export async function openSummaryModal(chatId, chatName) {
 
       bodyEl.innerHTML = `
         ${metaNote ? `
-          <div style="margin-bottom:14px;">
-            <span class="badge-pill ${isPartial ? 'is-blue' : 'is-sage'}">
+          <div class="summary-meta-wrap">
+            <span class="badge-pill ${isPartial ? 'is-coral' : 'is-sage'}">
               ${icon(isPartial ? 'info' : 'checkCircle')}
               <span>${escapeHtml(metaNote)}</span>
             </span>
@@ -208,7 +208,7 @@ export async function openSummaryModal(chatId, chatName) {
     } catch (err) {
       if (!bodyEl) return;
       bodyEl.innerHTML = `
-        <div class="empty-state" style="padding:20px 10px;">
+        <div class="empty-state">
           <div class="empty-state-icon">${icon('alertCircle')}</div>
           <div class="empty-state-title">Could not generate summary</div>
           <p class="empty-state-desc">${escapeHtml(err.message || 'Unable to summarize this conversation.')}</p>
@@ -267,12 +267,12 @@ export function renderSmartReplyBarMarkup(chatId) {
       <div class="smart-reply-panel">
         <div class="smart-reply-header">
           <div class="smart-reply-title">${icon('sparkles')} <span>Generating Smart Replies...</span></div>
-          <button type="button" class="icon-btn" style="width:28px;height:28px;min-width:28px;min-height:28px;" data-smart-close aria-label="Close smart replies">${icon('x')}</button>
+          <button type="button" class="icon-btn smart-close-btn" data-smart-close aria-label="Close smart replies">${icon('x')}</button>
         </div>
         <div class="smart-reply-cards">
-          <div class="skeleton" style="height:58px;"></div>
-          <div class="skeleton" style="height:58px;"></div>
-          <div class="skeleton" style="height:58px;"></div>
+          <div class="skeleton sk-chip"></div>
+          <div class="skeleton sk-chip"></div>
+          <div class="skeleton sk-chip"></div>
         </div>
       </div>
     `;
@@ -280,10 +280,10 @@ export function renderSmartReplyBarMarkup(chatId) {
 
   if (data.error) {
     return `
-      <div class="smart-reply-panel">
+      <div class="smart-reply-panel is-error">
         <div class="smart-reply-header">
           <div class="smart-reply-title">${icon('alertCircle')} <span>Smart Reply Unavailable</span></div>
-          <button type="button" class="icon-btn" style="width:28px;height:28px;min-width:28px;min-height:28px;" data-smart-close aria-label="Close smart replies">${icon('x')}</button>
+          <button type="button" class="icon-btn smart-close-btn" data-smart-close aria-label="Close smart replies">${icon('x')}</button>
         </div>
         <p class="smart-reply-note">${escapeHtml(data.error)}</p>
       </div>
@@ -298,9 +298,9 @@ export function renderSmartReplyBarMarkup(chatId) {
           <span>Smart Replies</span>
           ${data.noReplyNeeded ? '<span class="badge-pill is-sage">Optional reply</span>' : ''}
         </div>
-        <div style="display:flex;align-items:center;gap:4px;">
-          <button type="button" class="icon-btn" style="width:28px;height:28px;min-width:28px;min-height:28px;" data-smart-refresh title="Refresh suggestions" aria-label="Refresh smart replies">${icon('refresh')}</button>
-          <button type="button" class="icon-btn" style="width:28px;height:28px;min-width:28px;min-height:28px;" data-smart-close aria-label="Close smart replies">${icon('x')}</button>
+        <div class="smart-reply-actions">
+          <button type="button" class="icon-btn smart-close-btn" data-smart-refresh title="Refresh suggestions" aria-label="Refresh smart replies">${icon('refresh')}</button>
+          <button type="button" class="icon-btn smart-close-btn" data-smart-close aria-label="Close smart replies">${icon('x')}</button>
         </div>
       </div>
       ${data.contextNote ? `<p class="smart-reply-note">${escapeHtml(data.contextNote)}</p>` : ''}
@@ -324,37 +324,37 @@ export function renderMobileAiAssistantView(container, { onOpenConversationSumma
   container.innerHTML = `
     <header class="mobile-panel-header">
       <h2 class="mobile-panel-title">AI Assistant</h2>
-      <span class="badge-pill ${statusConfigured === false ? '' : 'is-sage'}">
+      <span class="badge-pill ${statusConfigured === false ? '' : 'is-coral'}">
         ${icon('sparkles')}
         <span>${statusConfigured === false ? 'API Key Needed' : escapeHtml(modelName)}</span>
       </span>
     </header>
     <div class="mobile-panel-scroll">
       <div class="mobile-card">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <div class="empty-state-icon" style="width:42px;height:42px;border-radius:12px;">
+        <div class="row-center">
+          <div class="empty-state-icon ai-hub-icon">
             ${icon('sparkles')}
           </div>
           <div>
-            <h3 style="font-size:15px;font-weight:600;">Gemini AI in Candy Chat</h3>
-            <p style="font-size:12.5px;color:var(--text-secondary);">Translate messages, summarize chats, and craft smart replies.</p>
+            <h3 class="card-title-sm">Gemini AI in Candy Chat</h3>
+            <p class="card-sub-sm">Translate messages, summarize chats, and craft contextual replies.</p>
           </div>
         </div>
       </div>
 
       <div class="mobile-card">
-        <h3 style="font-size:14.5px;font-weight:600;">Summarize a Conversation</h3>
-        <p style="font-size:12.5px;color:var(--text-secondary);">Tap any conversation below to generate an instant structured overview, decisions, and action items.</p>
-        <div style="display:flex;flex-direction:column;gap:8px;">
+        <h3 class="card-title-sm">Summarize a Conversation</h3>
+        <p class="card-sub-sm">Select any conversation below to generate an instant structured overview, decisions, and next steps.</p>
+        <div class="stack-sm">
           ${contacts.map((contact) => {
             const roomId = getRoomIdForContact(contact);
             return `
-              <button type="button" class="request-card" style="width:100%;text-align:left;" data-ai-sum-room="${escapeHtml(roomId)}" data-ai-sum-name="${escapeHtml(contact.name)}">
-                <div style="min-width:0;">
-                  <div style="font-family:var(--font-heading);font-weight:600;color:var(--deep-slate);">${escapeHtml(contact.name)}</div>
-                  <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(contact.role || 'Friend')}</div>
+              <button type="button" class="request-card request-card-btn" data-ai-sum-room="${escapeHtml(roomId)}" data-ai-sum-name="${escapeHtml(contact.name)}">
+                <div class="ai-conv-meta">
+                  <div class="ai-conv-name text-truncate">${escapeHtml(contact.name)}</div>
+                  <div class="ai-conv-role">${escapeHtml(contact.role || 'Friend')}</div>
                 </div>
-                <span class="badge-pill is-blue">${icon('sparkles')} Summarize</span>
+                <span class="badge-pill is-coral">${icon('sparkles')} Summarize</span>
               </button>
             `;
           }).join('')}
@@ -362,10 +362,10 @@ export function renderMobileAiAssistantView(container, { onOpenConversationSumma
       </div>
 
       <div class="mobile-card">
-        <h3 style="font-size:14.5px;font-weight:600;">Quick Tips</h3>
-        <ul class="summary-list" style="font-size:13px;color:var(--text-secondary);">
-          <li>Tap the menu button on any message bubble to translate it into 12+ languages while keeping the original intact.</li>
-          <li>Tap the sparkles icon next to the message box inside any chat for Friendly, Professional, and Casual smart reply chips.</li>
+        <h3 class="card-title-sm">Quick Tips</h3>
+        <ul class="summary-list">
+          <li>Tap the actions button on any message bubble to translate it into 12+ languages while keeping the original intact.</li>
+          <li>Tap the sparkles icon inside the composer bar for Friendly, Professional, and Casual smart reply options.</li>
         </ul>
       </div>
     </div>

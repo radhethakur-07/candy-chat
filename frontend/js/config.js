@@ -5,7 +5,8 @@ export const STORAGE_KEYS = {
   USER_NAME: 'candy_userName',
   USER_PIC: 'candy_userPic',
   RECENT_EMOJIS: 'candy_recent_emojis',
-  BACKEND_URL: 'candy_backend_url'
+  BACKEND_URL: 'candy_backend_url',
+  THEME: 'candy_theme'
 };
 
 export const AI_LANGUAGES = [

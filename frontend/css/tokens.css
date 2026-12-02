@@ -1,56 +1,109 @@
 :root {
   /* ==========================================================================
-     BLUE SLATE & SAGE — Exact Design System Tokens
+     CANDY CHAT — WARM NEUTRAL, ELECTRIC CORAL & DEEP INK DESIGN SYSTEM
      ========================================================================== */
-  --bg-main: #F6F9FC;
+
+  /* Core Surfaces & Text */
+  --bg-main: #F7F5F0;
   --surface-main: #FFFFFF;
-  --surface-secondary: #EDF2F7;
-  --powder-blue: #DCE9F3;
-  --primary-blue: #587B96;
-  --deep-slate: #354B5D;
-  --text-main: #293B4C;
-  --text-secondary: #788A99;
-  --border: #E4EAF0;
+  --surface-secondary: #F0EEE8;
+  --surface-tertiary: #E7E3DA;
+  --surface-hover: #F5F2EB;
+  --surface-elevated: #FFFFFF;
+  --nav-backdrop: rgba(247, 245, 240, 0.88);
+  --backdrop-scrim: rgba(24, 26, 24, 0.36);
 
-  /* Forest Green Accents */
-  --green-bg-soft: #EDF4EC;
-  --sage-light: #C7D9C4;
-  --forest-green: #78977B;
-  --deep-green: #46664D;
+  /* Ink Typography Colors */
+  --text-heading: #161816;
+  --text-main: #202321;
+  --text-secondary: #777A74;
+  --text-muted: #93968F;
 
-  /* Derived Subtle States (harmonized with Blue Slate & Sage) */
-  --primary-blue-hover: #4A6C86;
-  --powder-blue-soft: #EBF3F9;
-  --powder-blue-border: #C4D8E8;
-  --surface-hover: #F2F6FA;
-  --danger-text: #B44141;
-  --danger-bg: #FDF2F2;
-  --danger-border: #F3D4D4;
-  --warning-text: #8A6116;
-  --warning-bg: #FDF7EA;
+  /* Borders */
+  --border: #E9E4DA;
+  --border-strong: #D9D2C4;
+
+  /* Electric Coral Brand Accent */
+  --brand-accent: #F06B4F;
+  --brand-hover: #DE593F;
+  --brand-pressed: #C94D35;
+  --brand-soft: #FCECE6;
+  --brand-soft-hover: #F9DFD6;
+  --brand-border: #F4CBBF;
+  --brand-text: #B8422B;
+  --focus-ring: rgba(240, 107, 79, 0.22);
+
+  /* Semantic Status (Restrained Natural Olive & Crimson) */
+  --success: #78947E;
+  --success-bg: #EEF4EF;
+  --success-border: #C8D9CB;
+  --success-text: #405F47;
+  --status-offline: #C5C2B8;
+
+  --danger: #D95D58;
+  --danger-hover: #C24B46;
+  --danger-bg: #FDF1F0;
+  --danger-border: #F2CECC;
+  --danger-text: #AA3935;
+
+  --warning: #B57A25;
+  --warning-bg: #FCF6EA;
+  --warning-border: #EBD8B4;
+
+  /* Message Bubbles */
+  --bubble-in-bg: #FFFFFF;
+  --bubble-in-border: #E9E4DA;
+  --bubble-out-bg: #FCECE6;
+  --bubble-out-border: #F2CFC4;
+  --quote-in-bg: #F7F5F0;
+  --quote-out-bg: rgba(255, 255, 255, 0.72);
+  --code-bg: rgba(32, 35, 33, 0.06);
+  --scrollbar-thumb: #D4CEC1;
+  --scrollbar-thumb-hover: #BBB4A4;
+  --skeleton-mid: #E5E1D7;
 
   /* Typography */
-  --font-heading: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-heading: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-emoji: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Android Emoji', sans-serif;
 
-  /* Radii */
+  /* Type Scale */
+  --text-xs: 11.5px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
+
+  /* Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Radii (Structured architectural geometry, no overly pill bubbles) */
   --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 24px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
   --radius-pill: 9999px;
 
-  /* Restrained Elevation */
-  --shadow-xs: 0 1px 2px rgba(41, 59, 76, 0.04);
-  --shadow-sm: 0 2px 8px rgba(41, 59, 76, 0.06);
-  --shadow-md: 0 8px 24px rgba(41, 59, 76, 0.08);
-  --shadow-lg: 0 16px 40px rgba(41, 59, 76, 0.12);
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgba(32, 35, 33, 0.04);
+  --shadow-sm: 0 2px 8px rgba(32, 35, 33, 0.05), 0 1px 2px rgba(32, 35, 33, 0.03);
+  --shadow-md: 0 8px 24px rgba(32, 35, 33, 0.08), 0 2px 6px rgba(32, 35, 33, 0.04);
+  --shadow-lg: 0 20px 44px rgba(32, 35, 33, 0.11), 0 4px 12px rgba(32, 35, 33, 0.05);
 
   /* Layout & Safe Areas */
-  --sidebar-width: 340px;
-  --header-height: 68px;
+  --sidebar-width: 344px;
+  --header-height: 64px;
   --mobile-nav-height: 62px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -59,7 +112,7 @@
   /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --transition-fast: 150ms var(--ease-out);
-  --transition-base: 220ms var(--ease-out);
+  --transition-base: 210ms var(--ease-out);
 
   /* Z-index Scale */
   --z-base: 1;
@@ -68,4 +121,63 @@
   --z-drawer: 80;
   --z-modal: 100;
   --z-toast: 120;
+}
+
+/* ==========================================================================
+   DARK THEME — Warm Charcoal & Crisp Contrast
+   ========================================================================== */
+[data-theme="dark"] {
+  --bg-main: #141514;
+  --surface-main: #1B1D1B;
+  --surface-secondary: #242623;
+  --surface-tertiary: #2D302B;
+  --surface-hover: #262925;
+  --surface-elevated: #212320;
+  --nav-backdrop: rgba(20, 21, 20, 0.86);
+  --backdrop-scrim: rgba(6, 7, 6, 0.62);
+
+  --text-heading: #F7F5F0;
+  --text-main: #EAE7DF;
+  --text-secondary: #9E9F98;
+  --text-muted: #767871;
+
+  --border: #2C2E2A;
+  --border-strong: #3C3F39;
+
+  --brand-accent: #F06B4F;
+  --brand-hover: #F47F66;
+  --brand-pressed: #DE593F;
+  --brand-soft: rgba(240, 107, 79, 0.14);
+  --brand-soft-hover: rgba(240, 107, 79, 0.22);
+  --brand-border: rgba(240, 107, 79, 0.36);
+  --brand-text: #F79A85;
+  --focus-ring: rgba(240, 107, 79, 0.28);
+
+  --success: #7E9F85;
+  --success-bg: rgba(126, 159, 133, 0.14);
+  --success-border: rgba(126, 159, 133, 0.34);
+  --success-text: #A2C5A9;
+  --status-offline: #585A53;
+
+  --danger: #E06A65;
+  --danger-hover: #EB7D78;
+  --danger-bg: rgba(224, 106, 101, 0.14);
+  --danger-border: rgba(224, 106, 101, 0.32);
+  --danger-text: #F29B97;
+
+  --bubble-in-bg: #202220;
+  --bubble-in-border: #2E302C;
+  --bubble-out-bg: #2C211E;
+  --bubble-out-border: #4A332C;
+  --quote-in-bg: #181A18;
+  --quote-out-bg: rgba(20, 21, 20, 0.55);
+  --code-bg: rgba(255, 255, 255, 0.08);
+  --scrollbar-thumb: #393B35;
+  --scrollbar-thumb-hover: #4C4F47;
+  --skeleton-mid: #2E312D;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 10px 26px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 22px 48px rgba(0, 0, 0, 0.56);
 }
