@@ -2,7 +2,6 @@ import { state, navigateHash } from './state.js';
 import { setUnauthorizedHandler } from './api.js';
 import { restoreSession, logoutUser, renderAuthView } from './auth.js';
 import { mountChatWorkspace, unmountChatWorkspace } from './chat.js';
-import { mountConversaWorkspace, unmountConversaWorkspace } from './conversa.js';
 import { renderLandingView } from './landing.js';
 import { showToast } from './ui.js';
 
@@ -38,7 +37,6 @@ function renderActiveView() {
       if (mountedView === 'landing') return;
       mountedView = 'landing';
       unmountChatWorkspace();
-      unmountConversaWorkspace();
       renderLandingView(appRoot, {
         onOpenLogin: () => {
           navigateHash('#/chat');
@@ -56,32 +54,15 @@ function renderActiveView() {
       return;
     }
 
-    if (hash === '#/conversa') {
-      if (mountedView === 'conversa') return;
-      mountedView = 'conversa';
-      unmountChatWorkspace();
-      mountConversaWorkspace(appRoot, {
-        onBackToChats: () => {
-          mountedView = null;
-          unmountConversaWorkspace();
-          navigateHash('#/chat');
-          renderActiveView();
-        }
-      });
-      return;
-    }
-
     if (window.location.hash !== '#/chat') {
       navigateHash('#/chat');
     }
     if (mountedView === 'chat') return;
     mountedView = 'chat';
-    unmountConversaWorkspace();
     mountChatWorkspace(appRoot, {
       onLogout: () => {
         mountedView = null;
         unmountChatWorkspace();
-        unmountConversaWorkspace();
         logoutUser(false);
         renderActiveView();
       }
@@ -90,7 +71,6 @@ function renderActiveView() {
   }
 
   unmountChatWorkspace();
-  unmountConversaWorkspace();
   const route = getAuthRouteFromHash();
   if (route === 'landing') {
     if (hash && hash !== '#/' && hash !== '#/home') {

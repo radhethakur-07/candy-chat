@@ -449,7 +449,7 @@ img {
 /* Toast Notifications */
 .toast-container {
   position: fixed;
-  top: calc(68px + var(--safe-top));
+  top: calc(16px + var(--safe-top));
   right: 16px;
   z-index: var(--z-toast);
   display: flex;

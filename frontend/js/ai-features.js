@@ -1,6 +1,6 @@
 import { AI_LANGUAGES } from './config.js';
 import { aiApi } from './api.js';
-import { state, getAllContacts, getRoomIdForContact, navigateHash } from './state.js';
+import { state, getAllContacts, getRoomIdForContact } from './state.js';
 import { icon } from './icons.js';
 import { escapeHtml, openModal, closeModal, showToast } from './ui.js';
 
@@ -330,20 +330,15 @@ export function renderMobileAiAssistantView(container, { onOpenConversationSumma
       </span>
     </header>
     <div class="mobile-panel-scroll">
-      <div class="mobile-card" style="background:var(--powder-blue-soft);border-color:var(--powder-blue-border);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <div class="empty-state-icon" style="width:42px;height:42px;border-radius:12px;flex-shrink:0;">
-              ${icon('bot')}
-            </div>
-            <div style="min-width:0;">
-              <h3 style="font-size:15px;font-weight:600;">Conversa AI</h3>
-              <p style="font-size:12.5px;color:var(--text-secondary);">All-in-One Chat, Code, Images, PDFs &amp; Web Search.</p>
-            </div>
+      <div class="mobile-card">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="empty-state-icon" style="width:42px;height:42px;border-radius:12px;">
+            ${icon('sparkles')}
           </div>
-          <button type="button" class="btn btn-primary btn-sm" id="mobile-open-conversa-btn" style="flex-shrink:0;min-height:40px;">
-            Open
-          </button>
+          <div>
+            <h3 style="font-size:15px;font-weight:600;">Gemini AI in Candy Chat</h3>
+            <p style="font-size:12.5px;color:var(--text-secondary);">Translate messages, summarize chats, and craft smart replies.</p>
+          </div>
         </div>
       </div>
 
@@ -375,11 +370,6 @@ export function renderMobileAiAssistantView(container, { onOpenConversationSumma
       </div>
     </div>
   `;
-
-  container.querySelector('#mobile-open-conversa-btn')?.addEventListener('click', () => {
-    navigateHash('#/conversa');
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-  });
 
   container.querySelectorAll('[data-ai-sum-room]').forEach((btn) => {
     btn.addEventListener('click', () => {

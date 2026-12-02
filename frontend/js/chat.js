@@ -4,7 +4,6 @@ import { usersApi, messagesApi, aiApi, groupsApi } from './api.js';
 import {
   state,
   setState,
-  navigateHash,
   getAllContacts,
   getRoomIdForContact,
   getCurrentRoomId,
@@ -2186,10 +2185,7 @@ function updateChatViewOnly() {
             <span class="badge-pill is-blue">${icon('sparkles')} Gemini AI Ready</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:8px;">
-            <button type="button" class="btn btn-primary" id="welcome-open-conversa">
-              ${icon('sparkles')} Open Conversa AI
-            </button>
-            <button type="button" class="btn btn-secondary" id="welcome-create-group">
+            <button type="button" class="btn btn-primary" id="welcome-create-group">
               ${icon('plus')} New Group Chat
             </button>
             <button type="button" class="btn btn-secondary" id="welcome-open-global">
@@ -2199,10 +2195,6 @@ function updateChatViewOnly() {
         </div>
       </div>
     `;
-    stage.querySelector('#welcome-open-conversa')?.addEventListener('click', () => {
-      navigateHash('#/conversa');
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
-    });
     stage.querySelector('#welcome-create-group')?.addEventListener('click', openCreateGroupModal);
     stage.querySelector('#welcome-open-global')?.addEventListener('click', () => {
       const globalContact = getAllContacts()[0];
@@ -2590,19 +2582,6 @@ function renderWorkspace() {
           </form>
         </div>
 
-        <div class="sidebar-conversa-wrap">
-          <button type="button" class="sidebar-conversa-btn" id="nav-conversa-ai-btn" title="Open Conversa AI — All-in-One Assistant">
-            <span class="sidebar-conversa-left">
-              <span class="conversa-brand-badge" style="width:32px;height:32px;">${icon('sparkles')}</span>
-              <span>
-                <div class="sidebar-conversa-title">Conversa AI</div>
-                <div class="sidebar-conversa-sub">Chat, Code, Vision, PDF, Search &amp; Images</div>
-              </span>
-            </span>
-            <span class="badge-pill is-sage" style="font-size:10.5px;padding:2px 8px;">Open</span>
-          </button>
-        </div>
-
         <div class="sidebar-section-label">
           <span>Conversations (<span id="sidebar-conv-count">${getAllContacts().length}</span>)</span>
           <div class="sidebar-section-actions">
@@ -2667,9 +2646,6 @@ function renderWorkspace() {
   updateMobileTabViews();
   updateConnectionBanner();
 
-  rootEl.querySelector('#nav-conversa-ai-btn')?.addEventListener('click', () => {
-    navigateHash('#/conversa');
-  });
   rootEl.querySelector('#open-saved-btn')?.addEventListener('click', openSavedMessagesModal);
   rootEl.querySelector('#open-notifications-btn')?.addEventListener('click', openNotificationsModal);
   rootEl.querySelector('#open-create-group-btn')?.addEventListener('click', openCreateGroupModal);

@@ -1,5 +1,5 @@
 import { STORAGE_KEYS } from './config.js';
-import { authApi, revokeCachedProtectedFiles } from './api.js';
+import { authApi } from './api.js';
 import { state, setState, clearSessionStorage, navigateHash } from './state.js';
 import { icon } from './icons.js';
 import { escapeHtml, showToast } from './ui.js';
@@ -65,7 +65,6 @@ export async function restoreSession() {
 export function logoutUser(silent = false) {
   stopCountdown();
   clearSessionStorage();
-  revokeCachedProtectedFiles();
   setState({
     isAuthenticated: false,
     token: '',
@@ -85,20 +84,6 @@ export function logoutUser(silent = false) {
     translationsByMsgId: {},
     smartRepliesByRoom: {},
     smartRepliesOpen: false,
-    conversa: {
-      status: null,
-      conversations: [],
-      activeConversation: null,
-      messages: [],
-      searchQuery: '',
-      pendingAttachments: [],
-      loadingList: false,
-      loadingMessages: false,
-      generating: false,
-      streamingText: '',
-      streamingIntentLabel: '',
-      drawerOpen: false
-    },
     selectedFile: null,
     emojiPickerOpen: false,
     replyingTo: null,

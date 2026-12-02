@@ -13,10 +13,7 @@ const userSchema = new mongoose.Schema({
     name: { type: String, default: 'Agent', trim: true },
     avatar: { type: String, default: '' },
     friends: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
-    friendRequests: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
-
-    // Conversa AI Role Cache (source of truth stays in subscriptions collection)
-    role: { type: String, enum: ['free', 'premium'], default: 'free' }
+    friendRequests: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
 }, { timestamps: true });
 
 module.exports = mongoose.model('User', userSchema);
