@@ -1,8 +1,17 @@
+const dns = require('node:dns');
+const net = require('node:net');
 const path = require('path');
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
+
+if (typeof dns.setDefaultResultOrder === 'function') {
+    dns.setDefaultResultOrder('ipv4first');
+}
+if (/^(1|true|yes)$/i.test(String(process.env.GEMINI_FORCE_IPV4 || '').trim()) && typeof net.setDefaultAutoSelectFamily === 'function') {
+    net.setDefaultAutoSelectFamily(false);
+}
 const http = require('http');
 const { Server } = require('socket.io');
 

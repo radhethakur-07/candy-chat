@@ -70,7 +70,8 @@ function getEnvSignature() {
         getConfiguredModelName(),
         String(process.env.GEMINI_FALLBACK_MODELS || '').trim(),
         (process.env.GEMINI_API_VERSION || '').trim(),
-        (process.env.GEMINI_THINKING_LEVEL || '').trim()
+        (process.env.GEMINI_THINKING_LEVEL || '').trim(),
+        String(process.env.GEMINI_BASE_URL || '').trim()
     ].join('|');
 }
 
@@ -131,6 +132,10 @@ function createClient(apiKey, apiVersion) {
     // @google/genai 3.x defaults to v1; explicitly pass apiVersion (default v1beta) and generous timeout
     // so responseMimeType, systemInstruction, and thinkingConfig behave consistently.
     const httpOptions = { timeout: getTimeoutMs() };
+    const customBaseUrl = String(process.env.GEMINI_BASE_URL || '').trim().replace(/\/+$/, '');
+    if (customBaseUrl) {
+        httpOptions.baseUrl = customBaseUrl;
+    }
     const opts = { apiKey, httpOptions };
     if (apiVersion) {
         opts.apiVersion = apiVersion;
@@ -221,7 +226,16 @@ function isOverloadError(status, rawMsg) {
     );
 }
 
+function isLocationUnsupportedError(status, rawMsg) {
+    return (
+        rawMsg.includes('user location is not supported') ||
+        rawMsg.includes('location is not supported') ||
+        rawMsg.includes('failed_precondition')
+    );
+}
+
 function isModelUnavailableError(status, rawMsg) {
+    if (isLocationUnsupportedError(status, rawMsg)) return false;
     if (status === 404) return true;
     return (
         rawMsg.includes('not found') ||
@@ -267,6 +281,13 @@ function mapGeminiError(error, attemptedModel = getModelName()) {
             'Gemini AI authentication failed. Please verify GEMINI_API_KEY in server environment variables.',
             503,
             'AI_AUTH_ERROR'
+        );
+    }
+    if (isLocationUnsupportedError(status, rawMsg)) {
+        return new AiServiceError(
+            'Gemini API blocked this server IP/region ("User location is not supported"). Host the backend in a supported region (e.g. Render US Oregon/Virginia) or set GEMINI_BASE_URL to a proxy in a supported region.',
+            503,
+            'AI_REGION_UNSUPPORTED'
         );
     }
     if (isRateLimitError(status, rawMsg)) {
@@ -395,8 +416,8 @@ async function generateJson({ systemInstruction, contents, temperature = 0.3 }) 
                 resolvedModelCache = null;
             }
 
-            // Authentication failures apply globally across all models -> fail immediately
-            if (isAuthError(status, rawMsg)) {
+            // Authentication and server-location restrictions apply globally across all models -> fail immediately
+            if (isAuthError(status, rawMsg) || isLocationUnsupportedError(status, rawMsg)) {
                 throw mapGeminiError(error, model);
             }
 
