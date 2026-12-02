@@ -1,4 +1,14 @@
+const dns = require('node:dns');
+const net = require('node:net');
 const path = require('path');
+
+if (typeof dns.setDefaultResultOrder === 'function') {
+    dns.setDefaultResultOrder('ipv4first');
+}
+if (String(process.env.GEMINI_FORCE_IPV4 || '').trim().toLowerCase() === 'true' && typeof net.setDefaultAutoSelectFamily === 'function') {
+    net.setDefaultAutoSelectFamily(false);
+}
+
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');

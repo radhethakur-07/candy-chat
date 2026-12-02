@@ -221,8 +221,17 @@ function isOverloadError(status, rawMsg) {
     );
 }
 
+function isLocationUnsupportedError(status, rawMsg) {
+    return (
+        rawMsg.includes('user location is not supported') ||
+        rawMsg.includes('location is not supported') ||
+        rawMsg.includes('failed_precondition')
+    );
+}
+
 function isModelUnavailableError(status, rawMsg) {
     if (status === 404) return true;
+    if (isLocationUnsupportedError(status, rawMsg)) return false;
     return (
         rawMsg.includes('not found') ||
         rawMsg.includes('is not supported for generatecontent') ||
@@ -267,6 +276,13 @@ function mapGeminiError(error, attemptedModel = getModelName()) {
             'Gemini AI authentication failed. Please verify GEMINI_API_KEY in server environment variables.',
             503,
             'AI_AUTH_ERROR'
+        );
+    }
+    if (isLocationUnsupportedError(status, rawMsg)) {
+        return new AiServiceError(
+            'Gemini API rejected the server region ("User location is not supported"). Move your backend host to a supported region (e.g. Render US Oregon), disable unsupported VPN/proxies, or verify Google Cloud billing.',
+            503,
+            'AI_REGION_UNSUPPORTED'
         );
     }
     if (isRateLimitError(status, rawMsg)) {
@@ -395,8 +411,8 @@ async function generateJson({ systemInstruction, contents, temperature = 0.3 }) 
                 resolvedModelCache = null;
             }
 
-            // Authentication failures apply globally across all models -> fail immediately
-            if (isAuthError(status, rawMsg)) {
+            // Authentication or region restrictions apply globally across all models -> fail immediately
+            if (isAuthError(status, rawMsg) || isLocationUnsupportedError(status, rawMsg)) {
                 throw mapGeminiError(error, model);
             }
 

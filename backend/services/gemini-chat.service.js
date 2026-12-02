@@ -3,6 +3,7 @@ const {
     buildConversationContents,
     streamTextWithFallback,
     getInteractionThinkingLevel,
+    isLocationUnsupportedError,
     extractUsage,
     ConversaAiError
 } = require('./conversa-client.service');
@@ -152,6 +153,10 @@ async function generateChatResponse({
                 } catch (interactionErr) {
                     if (interactionErr?.code === 'REQUEST_ABORTED') throw interactionErr;
                     const status = interactionErr?.status || interactionErr?.statusCode;
+                    const rawMsg = String(interactionErr?.message || '').toLowerCase();
+                    if (isLocationUnsupportedError(status, rawMsg)) {
+                        throw interactionErr;
+                    }
                     // Fall through to generateContent if Interactions API is not supported for this model/tier
                     if (status !== 400 && status !== 404 && status !== 501) {
                         throw interactionErr;

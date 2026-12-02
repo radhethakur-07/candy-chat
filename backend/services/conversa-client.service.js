@@ -60,11 +60,21 @@ function isOverloadError(status, rawMsg) {
     );
 }
 
+function isLocationUnsupportedError(status, rawMsg) {
+    return (
+        rawMsg.includes('user location is not supported') ||
+        rawMsg.includes('location is not supported') ||
+        rawMsg.includes('failed_precondition')
+    );
+}
+
 function isModelUnavailableError(status, rawMsg) {
     if (status === 404) return true;
+    if (isLocationUnsupportedError(status, rawMsg)) return false;
     return (
         rawMsg.includes('not found') ||
-        rawMsg.includes('not supported') ||
+        rawMsg.includes('is not supported for') ||
+        rawMsg.includes('does not support') ||
         rawMsg.includes('unknown model') ||
         rawMsg.includes('invalid model') ||
         rawMsg.includes('does not exist') ||
@@ -85,6 +95,13 @@ function mapSdkError(error, modelName = '') {
             'Gemini AI authentication failed. Check server GEMINI_API_KEY configuration.',
             503,
             'AI_AUTH_ERROR'
+        );
+    }
+    if (isLocationUnsupportedError(status, rawMsg)) {
+        return new ConversaAiError(
+            'Gemini API is unavailable from the server region ("User location is not supported"). Redeploy backend to a supported region (e.g. Render US Oregon), turn off unsupported VPN/proxies, or check Google Cloud billing.',
+            503,
+            'AI_REGION_UNSUPPORTED'
         );
     }
     if (isRateLimitError(status, rawMsg)) {
@@ -216,7 +233,7 @@ async function executeWithConfiguredModels({
                 }
                 const status = error?.status || error?.statusCode;
                 const rawMsg = String(error?.message || '').toLowerCase();
-                if (isAuthError(status, rawMsg)) {
+                if (isAuthError(status, rawMsg) || isLocationUnsupportedError(status, rawMsg)) {
                     throw mapSdkError(error, model);
                 }
                 lastError = error;
@@ -358,6 +375,7 @@ async function loadOwnedFiles({ userId, fileIds = [], kind = null }) {
 module.exports = {
     ConversaAiError,
     sanitizeDetail,
+    isLocationUnsupportedError,
     mapSdkError,
     createSdkClient,
     buildThinkingConfig,
