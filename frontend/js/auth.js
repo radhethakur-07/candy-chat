@@ -133,19 +133,21 @@ export function renderAuthView(root, onAuthenticated) {
       <div class="auth-split">
         <aside class="auth-editorial" aria-hidden="true">
           <div class="auth-editorial-inner">
-            <div class="auth-editorial-top">
-              <div class="auth-ed-brand">
-                <img src="./assets/logo_.png" alt="" class="auth-ed-logo" />
-                <span>Candy Chat</span>
+            <div class="auth-bento-tile auth-bento-hero">
+              <div class="auth-editorial-top">
+                <div class="auth-ed-brand">
+                  <img src="./assets/logo_.png" alt="Candy Chat" width="30" height="30" decoding="sync" class="auth-ed-logo" />
+                  <span>Candy Chat</span>
+                </div>
+                <span class="badge-pill is-accent">${icon('sparkles')} Gemini AI</span>
               </div>
-              <span class="badge-pill is-coral">${icon('sparkles')} Gemini AI</span>
-            </div>
 
-            <div class="auth-ed-copy">
-              <h2 class="auth-ed-title">Talk naturally across languages.</h2>
-              <p class="auth-ed-desc">
-                Real-time direct messages and private groups paired with inline translation, conversation summaries, and context-aware smart replies.
-              </p>
+              <div class="auth-ed-copy">
+                <h2 class="auth-ed-title">Talk <span class="font-editorial">naturally</span> across languages.</h2>
+                <p class="auth-ed-desc">
+                  Real-time direct messages and private groups paired with inline translation, conversation summaries, and context-aware smart replies.
+                </p>
+              </div>
             </div>
 
             <div class="auth-ed-preview">
@@ -163,11 +165,18 @@ export function renderAuthView(root, onAuthenticated) {
               </div>
             </div>
 
-            <ul class="auth-ed-points">
-              <li>${icon('check')} Real-time presence, typing &amp; read receipts via Socket.IO</li>
-              <li>${icon('check')} Pin, bookmark, search, forward &amp; react across rooms</li>
-              <li>${icon('check')} Built-in voice-to-text, files &amp; categorized emoji picker</li>
-            </ul>
+            <div class="auth-bento-mini-grid">
+              <div class="auth-bento-mini">
+                <span class="auth-mini-icon">${icon('messageSquare')}</span>
+                <strong>Live Socket.IO Rooms</strong>
+                <span>Online presence, typing indicators, and instant receipts.</span>
+              </div>
+              <div class="auth-bento-mini">
+                <span class="auth-mini-icon">${icon('shieldCheck')}</span>
+                <strong>OTP &amp; JWT Access</strong>
+                <span>Verified accounts with private group member controls.</span>
+              </div>
+            </div>
           </div>
         </aside>
 
@@ -190,7 +199,7 @@ export function renderAuthView(root, onAuthenticated) {
             <section class="auth-card" aria-label="Candy Chat Authentication">
               <div class="auth-brand">
                 <div class="auth-logo-wrap">
-                  <img src="./assets/logo_.png" alt="Candy Chat logo" class="auth-logo" />
+                  <img src="./assets/logo_.png" alt="Candy Chat logo" width="34" height="34" decoding="sync" class="auth-logo" />
                 </div>
                 <h1 class="auth-title">
                   ${isVerify

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CANDY CHAT — AUTHENTICATION SPLIT-SCREEN STYLES
+   CANDY CHAT — CRAFTED BENTO STUDIO AUTHENTICATION STYLES
    ========================================================================== */
 
 .auth-page {
@@ -13,15 +13,15 @@
 .auth-split {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(420px, 1.05fr) minmax(420px, 1fr);
+  grid-template-columns: minmax(440px, 1.06fr) minmax(420px, 1fr);
   min-height: var(--vvh);
 }
 
-/* Left Brand Showcase Pane */
+/* Left Bento Brand Showcase Pane */
 .auth-editorial {
-  background: var(--surface-secondary);
+  background: var(--bg-main);
   border-right: 1px solid var(--border);
-  padding: clamp(28px, 4vw, 56px);
+  padding: clamp(24px, 3.6vw, 48px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -34,19 +34,30 @@
   position: absolute;
   inset: 0;
   background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
-  background-size: 22px 22px;
-  opacity: 0.45;
+  background-size: 20px 20px;
+  opacity: 0.42;
   pointer-events: none;
 }
 
 .auth-editorial-inner {
   width: 100%;
-  max-width: 460px;
+  max-width: 484px;
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 12px;
+}
+
+.auth-bento-tile {
+  background: var(--surface-main);
+  border: 1px solid var(--border);
+  border-radius: var(--bento-radius);
+  box-shadow: var(--shadow-sm);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .auth-editorial-top {
@@ -71,35 +82,37 @@
   height: 30px;
   border-radius: 8px;
   object-fit: contain;
+  flex-shrink: 0;
+  display: block;
 }
 
 .auth-ed-copy {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .auth-ed-title {
   font-family: var(--font-heading);
-  font-size: clamp(28px, 3vw, 36px);
+  font-size: clamp(26px, 2.8vw, 34px);
   font-weight: 800;
-  line-height: 1.14;
+  line-height: 1.15;
   letter-spacing: -0.03em;
   color: var(--text-heading);
 }
 
 .auth-ed-desc {
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 14.5px;
+  line-height: 1.58;
   color: var(--text-secondary);
 }
 
-/* Restraint UI Vignette */
+/* Conversation Bento Vignette */
 .auth-ed-preview {
   background: var(--surface-main);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  border-radius: var(--bento-radius);
+  box-shadow: var(--shadow-sm);
   padding: 18px;
   display: flex;
   flex-direction: column;
@@ -124,8 +137,8 @@
 }
 
 .auth-ed-bubble {
-  max-width: 88%;
-  padding: 10px 13px;
+  max-width: 90%;
+  padding: 9px 13px;
   border-radius: 12px;
   font-size: 13.5px;
   line-height: 1.48;
@@ -145,10 +158,10 @@
 }
 
 .auth-ed-translation {
-  max-width: 88%;
+  max-width: 90%;
   padding: 8px 11px;
   border-radius: var(--radius-sm);
-  background: var(--surface-main);
+  background: var(--surface-stage);
   border: 1px solid var(--brand-border);
   border-left: 3px solid var(--brand-accent);
   font-size: 12.5px;
@@ -176,26 +189,53 @@
   color: var(--text-muted);
 }
 
-.auth-ed-points {
-  list-style: none;
+/* Bottom 2-Up Mini Bento Row */
+.auth-bento-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.auth-bento-mini {
+  background: var(--surface-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 15px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 5px;
+  box-shadow: var(--shadow-xs);
 }
 
-.auth-ed-points li {
-  display: flex;
+.auth-mini-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-xs);
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: var(--brand-accent);
+  display: inline-flex;
   align-items: center;
-  gap: 9px;
-  font-size: 13.5px;
-  color: var(--text-secondary);
+  justify-content: center;
+  margin-bottom: 3px;
 }
 
-.auth-ed-points .icon-svg {
+.auth-mini-icon .icon-svg {
   width: 15px;
   height: 15px;
-  color: var(--brand-accent);
-  flex-shrink: 0;
+}
+
+.auth-bento-mini strong {
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+.auth-bento-mini span:last-child {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
 }
 
 /* Right Authentication Form Pane */
@@ -204,15 +244,15 @@
   align-items: center;
   justify-content: center;
   padding: 24px 20px 32px;
-  background: var(--bg-main);
+  background: var(--surface-stage);
 }
 
 .auth-shell {
   width: 100%;
-  max-width: 430px;
+  max-width: 432px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .auth-top-bar {
@@ -248,7 +288,7 @@
 .auth-logo-wrap {
   width: 52px;
   height: 52px;
-  border-radius: 13px;
+  border-radius: 14px;
   background: var(--brand-soft);
   border: 1px solid var(--brand-border);
   display: grid;
@@ -277,7 +317,6 @@
   max-width: 330px;
 }
 
-/* Segmented Tabs */
 .auth-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -314,7 +353,6 @@
   gap: 14px;
 }
 
-/* Status & Validation Banners */
 .auth-banner {
   display: flex;
   align-items: flex-start;
@@ -415,6 +453,7 @@
 
   .auth-form-pane {
     min-height: var(--vvh);
+    background: var(--bg-main);
     padding: 20px 16px 28px;
   }
 

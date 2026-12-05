@@ -12,7 +12,34 @@ function shouldOpenPopoverDown(btn, container, neededHeight) {
   const containerRect = container.getBoundingClientRect();
   const spaceAbove = anchorRect.top - containerRect.top;
   const spaceBelow = containerRect.bottom - anchorRect.bottom;
-  return spaceAbove < neededHeight && spaceBelow >= spaceAbove;
+  if (spaceAbove < neededHeight && spaceBelow >= neededHeight) return true;
+  if (spaceAbove < neededHeight && spaceBelow > spaceAbove + 32) return true;
+  return false;
+}
+
+function clampPopoverInsideContainer(container) {
+  const popover = container?.querySelector('.message-popover-menu, .quick-reaction-bar');
+  if (!popover) return;
+  const cRect = container.getBoundingClientRect();
+  let pRect = popover.getBoundingClientRect();
+  const margin = 8;
+
+  if (pRect.bottom > cRect.bottom - margin && popover.classList.contains('is-open-down')) {
+    popover.classList.remove('is-open-down');
+    pRect = popover.getBoundingClientRect();
+  }
+  if (pRect.top < cRect.top + margin && !popover.classList.contains('is-open-down')) {
+    const spaceBelow = cRect.bottom - pRect.bottom;
+    if (spaceBelow > cRect.top + margin - pRect.top) {
+      popover.classList.add('is-open-down');
+      pRect = popover.getBoundingClientRect();
+    }
+  }
+  if (pRect.bottom > cRect.bottom - margin) {
+    popover.style.transform = `translateY(${Math.round(cRect.bottom - margin - pRect.bottom)}px)`;
+  } else if (pRect.top < cRect.top + margin) {
+    popover.style.transform = `translateY(${Math.round(cRect.top + margin - pRect.top)}px)`;
+  }
 }
 
 function getDateLabel(msg, fallbackLabel) {
@@ -538,6 +565,7 @@ export function renderMessageStream(container, {
   ` : '';
 
   container.innerHTML = rowsHtml + typingHtml;
+  clampPopoverInsideContainer(container);
 
   const messageById = new Map(messages.map((m) => [m.id, m]));
 

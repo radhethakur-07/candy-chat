@@ -6,6 +6,18 @@
 @media (min-width: 768px) and (max-width: 1023px) {
   :root {
     --sidebar-width: 288px;
+    --bento-gap: 8px;
+    --bento-pad: 8px;
+    --bento-radius: 14px;
+  }
+
+  .stage-bento-welcome {
+    grid-template-columns: 1fr;
+  }
+
+  .stage-welcome-card {
+    grid-column: span 1;
+    padding: 22px;
   }
 
   .messages-scroll {
@@ -47,6 +59,8 @@
   .app-shell {
     display: flex;
     flex-direction: column;
+    padding: 0;
+    gap: 0;
     height: var(--vvh);
     overflow: hidden;
   }
@@ -55,7 +69,9 @@
   .sidebar-panel {
     width: 100%;
     height: calc(var(--vvh) - var(--mobile-nav-height) - var(--safe-bottom));
-    border-right: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   /* Hide desktop sidebar profile & add-friend when dedicated mobile tabs exist */
@@ -152,6 +168,18 @@
     display: flex;
     width: 100%;
     height: var(--vvh);
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .stage-bento-welcome {
+    grid-template-columns: 1fr;
+  }
+
+  .stage-welcome-card {
+    grid-column: span 1;
+    padding: 20px;
   }
 
   /* Touch Targets >= 44px */

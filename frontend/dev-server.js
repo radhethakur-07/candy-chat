@@ -84,9 +84,11 @@ const server = http.createServer((req, res) => {
 
     const ext = path.extname(targetPath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const isBinaryAsset = ['.png', '.jpg', '.jpeg', '.svg', '.ico', '.webp', '.woff2'].includes(ext);
 
     res.writeHead(200, {
         'Content-Type': contentType,
+        'Cache-Control': isBinaryAsset ? 'public, max-age=300' : 'no-cache',
         'X-Content-Type-Options': 'nosniff'
     });
     fs.createReadStream(targetPath).pipe(res);

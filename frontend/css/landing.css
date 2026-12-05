@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CANDY CHAT — EDITORIAL LANDING PAGE STYLES
+   CANDY CHAT — CRAFTED BENTO STUDIO LANDING STYLES
    ========================================================================== */
 
 .landing-page {
@@ -17,7 +17,7 @@
   padding: 0 24px;
 }
 
-/* Sticky Top Navigation */
+/* Sticky Navigation Bar */
 .landing-nav {
   position: sticky;
   top: 0;
@@ -112,15 +112,15 @@
   border-bottom: 1px solid var(--border);
 }
 
-/* Hero Section */
+/* Editorial Hero Section */
 .landing-hero {
-  padding: clamp(40px, 6vw, 78px) 0 clamp(44px, 6vw, 80px);
+  padding: clamp(38px, 6vw, 76px) 0 clamp(44px, 6vw, 78px);
   border-bottom: 1px solid var(--border);
 }
 
 .landing-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   align-items: center;
   gap: clamp(28px, 4vw, 52px);
 }
@@ -168,7 +168,7 @@
   font-size: clamp(15px, 1.5vw, 17px);
   line-height: 1.62;
   color: var(--text-secondary);
-  max-width: 490px;
+  max-width: 480px;
 }
 
 .landing-hero-cta {
@@ -203,13 +203,13 @@
 .landing-highlight-item .icon-svg {
   width: 15px;
   height: 15px;
-  color: var(--success-text);
+  color: var(--brand-accent);
 }
 
-/* Product Showcase Frame */
+/* Framed Bento Studio Workspace Preview */
 .landing-showcase-frame {
   padding: 10px;
-  border-radius: var(--radius-xl);
+  border-radius: 22px;
   background: var(--surface-secondary);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-lg);
@@ -219,15 +219,14 @@
 .showcase-window {
   display: grid;
   grid-template-columns: 196px minmax(0, 1fr);
-  background: var(--surface-main);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
+  gap: 10px;
+  min-width: 0;
 }
 
 .showcase-sidebar {
   background: var(--surface-main);
-  border-right: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: 14px;
   display: flex;
   flex-direction: column;
   padding: 12px 10px;
@@ -238,7 +237,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 4px 6px;
+  padding: 0 4px 7px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -257,7 +256,7 @@
 .showcase-conv-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .showcase-conv-item {
@@ -312,7 +311,10 @@
 .showcase-stage {
   display: flex;
   flex-direction: column;
-  background: var(--bg-main);
+  background: var(--surface-stage);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
   min-width: 0;
 }
 
@@ -381,7 +383,7 @@
 
 .preview-bubble {
   padding: 8px 11px;
-  border-radius: 10px;
+  border-radius: 11px;
   font-size: 12.5px;
   line-height: 1.45;
   border: 1px solid var(--bubble-in-border);
@@ -528,14 +530,14 @@
   justify-content: center;
 }
 
-/* Asymmetric Bento Features Section */
+/* Asymmetric 12-Col Bento Features Grid */
 .landing-features {
-  padding: clamp(52px, 7vw, 92px) 0;
+  padding: clamp(52px, 7vw, 88px) 0;
 }
 
 .landing-section-head {
-  max-width: 620px;
-  margin-bottom: 36px;
+  max-width: 640px;
+  margin-bottom: 34px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -552,7 +554,7 @@
 
 .landing-section-title {
   font-family: var(--font-heading);
-  font-size: clamp(26px, 3vw, 34px);
+  font-size: clamp(26px, 3vw, 35px);
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--text-heading);
@@ -567,14 +569,14 @@
 
 .landing-bento-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .landing-bento-card {
   background: var(--surface-main);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--bento-radius);
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -589,14 +591,29 @@
   transform: translateY(-2px);
 }
 
-.landing-bento-card.is-span-2 {
-  grid-column: span 2;
-}
+.col-span-4 { grid-column: span 4; }
+.col-span-5 { grid-column: span 5; }
+.col-span-7 { grid-column: span 7; }
+.col-span-12 { grid-column: span 12; }
 
 .landing-bento-card.is-accent-card {
   background: var(--surface-main);
   border-color: var(--brand-border);
-  box-shadow: 0 4px 18px rgba(240, 107, 79, 0.07);
+  box-shadow: 0 6px 20px rgba(13, 122, 87, 0.08);
+}
+
+.landing-bento-card.is-horizontal-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.bento-horiz-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 660px;
 }
 
 .bento-top {
@@ -616,9 +633,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
-.landing-feature-icon.is-coral {
+.landing-feature-icon.is-accent {
   background: var(--brand-soft);
   border-color: var(--brand-border);
   color: var(--brand-accent);
@@ -643,7 +661,7 @@
   color: var(--text-secondary);
 }
 
-.bento-tags {
+.bento-mini-bar {
   margin-top: auto;
   padding-top: 6px;
   display: flex;
@@ -651,14 +669,29 @@
   gap: 6px;
 }
 
-.bento-tags span {
-  padding: 4px 10px;
+.bento-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
   border-radius: var(--radius-xs);
   background: var(--surface-secondary);
   border: 1px solid var(--border);
   font-size: 12px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--text-heading);
+}
+
+.bento-chip.is-accent {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+  color: var(--brand-text);
+}
+
+.bento-chip .icon-svg {
+  width: 13px;
+  height: 13px;
+  color: var(--brand-accent);
 }
 
 /* Footer */
@@ -733,8 +766,19 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .landing-bento-card.is-span-2 {
+  .col-span-7,
+  .col-span-5,
+  .col-span-4 {
+    grid-column: span 1;
+  }
+
+  .col-span-12 {
     grid-column: span 2;
+  }
+
+  .landing-bento-card.is-horizontal-card {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 
@@ -763,7 +807,10 @@
     grid-template-columns: 1fr;
   }
 
-  .landing-bento-card.is-span-2 {
+  .col-span-7,
+  .col-span-5,
+  .col-span-4,
+  .col-span-12 {
     grid-column: span 1;
   }
 }

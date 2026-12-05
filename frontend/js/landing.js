@@ -73,17 +73,17 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
       </header>
 
       <main>
-        <!-- Editorial Hero + Authentic Workspace Product Preview -->
+        <!-- Hero + Tactile Bento Product Workspace Preview -->
         <section class="landing-hero">
           <div class="landing-container landing-hero-grid">
             <div class="landing-hero-copy">
               <span class="landing-eyebrow">
                 ${icon('sparkles')}
-                <span>Real-Time Messaging &amp; Built-In Gemini AI</span>
+                <span>Crafted Bento Messaging + Gemini AI</span>
               </span>
 
               <h1 class="landing-hero-title">
-                Conversations that feel effortless.
+                Conversations that feel <span class="font-editorial">effortless.</span>
               </h1>
 
               <p class="landing-hero-desc">
@@ -114,7 +114,7 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
               </div>
             </div>
 
-            <!-- Realistic Product UI Preview -->
+            <!-- Tactile Framed Bento Workspace Showcase -->
             <div class="landing-showcase-frame" aria-label="Candy Chat workspace preview">
               <div class="showcase-window">
                 <aside class="showcase-sidebar">
@@ -163,7 +163,7 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
                         </div>
                       </div>
                     </div>
-                    <span class="badge-pill is-coral showcase-ai-pill">
+                    <span class="badge-pill is-accent showcase-ai-pill">
                       ${icon('sparkles')}
                       <span>AI Summary</span>
                     </span>
@@ -211,81 +211,96 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
           </div>
         </section>
 
-        <!-- Asymmetric Bento Features Section -->
+        <!-- Asymmetric 12-Col Bento Features Grid -->
         <section class="landing-features" id="features">
           <div class="landing-container">
             <div class="landing-section-head">
-              <span class="landing-section-kicker">Everything included</span>
-              <h2 class="landing-section-title">Crafted for clear, fast communication</h2>
+              <span class="landing-section-kicker">Designed as a Bento Studio</span>
+              <h2 class="landing-section-title">Everything required for <span class="font-editorial">clear</span> conversations</h2>
               <p class="landing-section-sub">
-                Focused real-time messaging tools and helpful Gemini AI utilities, built without clutter.
+                Focused real-time messaging modules and built-in Gemini AI utilities organized in calm, tactile containers.
               </p>
             </div>
 
             <div class="landing-bento-grid">
-              <article class="landing-bento-card is-span-2">
+              <!-- Tile 1 (7 cols) -->
+              <article class="landing-bento-card col-span-7">
                 <div class="bento-top">
                   <div class="landing-feature-icon">${icon('messageSquare')}</div>
                   <span class="badge-pill is-sage">Socket.IO Live</span>
                 </div>
-                <h3>Real-time direct &amp; private group chats</h3>
+                <h3>Real-time 1-on-1 &amp; private group rooms</h3>
                 <p>
-                  Message friends 1-on-1 or spin up private groups and join the public Global Channel — complete with live online indicators, typing presence, and read receipts.
+                  Connect instantly with friends, spin up private group spaces, or join the public Global Channel with live presence dots, typing indicators, and read receipts.
                 </p>
-                <div class="bento-tags">
-                  <span>Online presence</span>
-                  <span>Typing indicators</span>
-                  <span>Read receipts</span>
-                  <span>Friend requests</span>
+                <div class="bento-mini-bar">
+                  <span class="bento-chip"><span class="inline-status-dot"></span> Online status</span>
+                  <span class="bento-chip">Typing sync</span>
+                  <span class="bento-chip">Read receipts</span>
+                  <span class="bento-chip">Friend requests</span>
                 </div>
               </article>
 
-              <article class="landing-bento-card is-accent-card">
+              <!-- Tile 2 (5 cols - Accent Bento Card) -->
+              <article class="landing-bento-card col-span-5 is-accent-card">
                 <div class="bento-top">
-                  <div class="landing-feature-icon is-coral">${icon('sparkles')}</div>
-                  <span class="badge-pill is-coral">Gemini AI</span>
+                  <div class="landing-feature-icon is-accent">${icon('sparkles')}</div>
+                  <span class="badge-pill is-accent">Gemini AI</span>
                 </div>
-                <h3>Translate, summarize &amp; draft replies</h3>
+                <h3>Inline translation, smart replies &amp; summaries</h3>
                 <p>
-                  Translate any message inline across languages, summarize long discussions into key takeaways, or generate tone-tailored smart replies without leaving the thread.
+                  Translate any message across languages inside the thread, summarize long group chats, or draft tone-matched replies cleanly.
                 </p>
-                <div class="bento-tags">
-                  <span>Inline translation</span>
-                  <span>Smart replies</span>
-                  <span>AI summaries</span>
+                <div class="bento-mini-bar">
+                  <span class="bento-chip is-accent">8+ languages</span>
+                  <span class="bento-chip is-accent">3 reply tones</span>
                 </div>
               </article>
 
-              <article class="landing-bento-card">
+              <!-- Tile 3 (4 cols) -->
+              <article class="landing-bento-card col-span-4">
                 <div class="landing-feature-icon">${icon('mic')}</div>
                 <h3>Voice-to-text &amp; emoji picker</h3>
                 <p>
-                  Dictate messages hands-free in supported browsers or browse 8 searchable emoji categories and quick message reactions.
+                  Dictate messages hands-free via Web Speech API or browse 8 searchable emoji categories and quick reaction pills.
                 </p>
               </article>
 
-              <article class="landing-bento-card">
+              <!-- Tile 4 (4 cols) -->
+              <article class="landing-bento-card col-span-4">
                 <div class="landing-feature-icon">${icon('paperclip')}</div>
-                <h3>Images, documents &amp; inline links</h3>
+                <h3>Images, docs &amp; readable code</h3>
                 <p>
-                  Share compressed photos with lightbox preview, send PDF or text documents, and keep links and inline code legible.
+                  Share compressed images with a clean lightbox, attach PDF or text files, and render clickable links plus monospace code spans.
                 </p>
               </article>
 
-              <article class="landing-bento-card is-span-2">
-                <div class="bento-top">
-                  <div class="landing-feature-icon">${icon('search')}</div>
-                  <span class="badge-pill">Workspace Tools</span>
-                </div>
-                <h3>In-chat search, reactions, replies, pinned &amp; saved messages</h3>
+              <!-- Tile 5 (4 cols) -->
+              <article class="landing-bento-card col-span-4">
+                <div class="landing-feature-icon">${icon('shieldCheck')}</div>
+                <h3>Email OTP &amp; theme parity</h3>
                 <p>
-                  Filter conversations by media, links, sender, or date range. Reply with quoted context, edit recent messages, react with emojis, forward across chats, pin announcements, and bookmark saved messages.
+                  Authenticated sessions via OTP + JWT alongside Botanical Light and Deep Pine Dark themes tuned for readability.
                 </p>
-                <div class="bento-tags">
-                  <span>Reply &amp; edit</span>
-                  <span>Forward to chats</span>
-                  <span>Pinned banner</span>
-                  <span>Saved bookmarks</span>
+              </article>
+
+              <!-- Tile 6 (Full-width 12 cols strip) -->
+              <article class="landing-bento-card col-span-12 is-horizontal-card">
+                <div class="bento-horiz-copy">
+                  <div class="bento-top">
+                    <div class="landing-feature-icon">${icon('search')}</div>
+                    <span class="badge-pill">Workspace Productivity</span>
+                  </div>
+                  <h3>In-chat search, pinned announcements, forwarding &amp; saved bookmarks</h3>
+                  <p>
+                    Filter any room by text, sender, media, links, or date range. Quote-reply, edit messages, forward across rooms, pin announcements, and bookmark saved items.
+                  </p>
+                </div>
+                <div class="bento-mini-bar">
+                  <span class="bento-chip">${icon('reply')} Quote reply</span>
+                  <span class="bento-chip">${icon('pin')} Pinned banner</span>
+                  <span class="bento-chip">${icon('forward')} Forward rooms</span>
+                  <span class="bento-chip">${icon('bookmark')} Saved drawer</span>
                 </div>
               </article>
             </div>
@@ -299,7 +314,7 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
             <img src="./assets/logo_.png" alt="" class="landing-footer-logo" />
             <div>
               <div class="landing-footer-name">Candy Chat</div>
-              <p class="landing-footer-note">Real-time messaging, private groups &amp; built-in Gemini AI.</p>
+              <p class="landing-footer-note">Crafted Bento messaging workspace &amp; built-in Gemini AI.</p>
             </div>
           </div>
 

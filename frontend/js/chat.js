@@ -2179,27 +2179,43 @@ function updateChatViewOnly() {
     const groupsCount = (state.groups || []).length;
     stage.innerHTML = `
       <div class="stage-welcome">
-        <div class="stage-welcome-card">
-          <div class="stage-welcome-logo-wrap">
-            <img src="./assets/logo_.png" alt="Candy Chat" class="stage-welcome-logo" />
+        <div class="stage-bento-welcome">
+          <div class="stage-welcome-card">
+            <div class="stage-welcome-head">
+              <div class="stage-welcome-logo-wrap">
+                <img src="./assets/logo_.png" alt="Candy Chat" class="stage-welcome-logo" />
+              </div>
+              <span class="badge-pill is-accent">${icon('sparkles')} Gemini AI Ready</span>
+            </div>
+            <h2 class="stage-welcome-title">
+              Welcome back, <span class="font-editorial">${escapeHtml(state.myName)}</span>
+            </h2>
+            <p class="stage-welcome-desc">
+              Pick any conversation on the left, organize a private group chat with friends, or drop into the public Global Group.
+            </p>
+            <div class="stage-welcome-features">
+              <span class="badge-pill is-sage">${icon('users')} ${friendsCount} ${friendsCount === 1 ? 'Friend' : 'Friends'}</span>
+              <span class="badge-pill is-accent">${icon('messageSquare')} ${groupsCount} ${groupsCount === 1 ? 'Group' : 'Groups'}</span>
+            </div>
           </div>
-          <h2 class="stage-welcome-title">Welcome back, ${escapeHtml(state.myName)}</h2>
-          <p class="stage-welcome-desc">
-            Choose a conversation from the sidebar, start a group chat with friends, or open the public Global Group when you’re ready.
-          </p>
-          <div class="stage-welcome-features">
-            <span class="badge-pill is-sage">${icon('users')} ${friendsCount} ${friendsCount === 1 ? 'Friend' : 'Friends'}</span>
-            <span class="badge-pill is-coral">${icon('messageSquare')} ${groupsCount} ${groupsCount === 1 ? 'Group' : 'Groups'}</span>
-            <span class="badge-pill is-coral">${icon('sparkles')} Gemini AI Ready</span>
-          </div>
-          <div class="stage-welcome-actions">
-            <button type="button" class="btn btn-primary" id="welcome-create-group">
-              ${icon('plus')} New Group Chat
-            </button>
-            <button type="button" class="btn btn-secondary" id="welcome-open-global">
-              ${icon('globe')} Open Global Group
-            </button>
-          </div>
+
+          <button type="button" class="stage-action-tile is-primary" id="welcome-create-group">
+            <div class="stage-tile-top">
+              <span class="stage-tile-icon">${icon('plus')}</span>
+              <span class="stage-tile-arrow">${icon('arrowRight')}</span>
+            </div>
+            <div class="stage-tile-title">New Group Chat</div>
+            <div class="stage-tile-desc">Bring friends together in a private shared room.</div>
+          </button>
+
+          <button type="button" class="stage-action-tile" id="welcome-open-global">
+            <div class="stage-tile-top">
+              <span class="stage-tile-icon">${icon('globe')}</span>
+              <span class="stage-tile-arrow">${icon('arrowRight')}</span>
+            </div>
+            <div class="stage-tile-title">Open Global Group</div>
+            <div class="stage-tile-desc">Join the public Candy Chat community channel.</div>
+          </button>
         </div>
       </div>
     `;
@@ -2481,7 +2497,7 @@ function updateMobileTabViews() {
 
         <div class="mobile-card">
           <h3 class="card-title-sm">Appearance</h3>
-          <p class="card-sub-sm">Switch between Warm Light and Charcoal Dark themes.</p>
+          <p class="card-sub-sm">Switch between Botanical Stone Light and Pine Dark themes.</p>
           <button type="button" class="btn btn-secondary btn-block-start" style="min-height:44px;" data-theme-toggle data-theme-label>
             ${icon('moon')}
             <span>Dark mode</span>
