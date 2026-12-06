@@ -1838,6 +1838,28 @@
   flex-shrink: 0;
 }
 
+.composer-png-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+[data-theme="dark"] .composer-icon-mono {
+  filter: invert(0.9);
+}
+
+.composer-send-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.composer-send-btn:disabled .composer-send-icon {
+  opacity: 0.48;
+}
+
 #smart-reply-btn:hover,
 #smart-reply-btn.is-active {
   background: var(--brand-soft);

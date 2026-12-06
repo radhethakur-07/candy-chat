@@ -52,6 +52,11 @@ function renderAvatar(name, avatarUrl, { sizeClass = '', showStatus = false, isO
   `;
 }
 
+function renderComposerPngIcon(fileName, extraClass = '') {
+  const cls = ['composer-png-icon', extraClass].filter(Boolean).join(' ');
+  return `<img src="./assets/${fileName}" alt="" class="${cls}" aria-hidden="true" />`;
+}
+
 function syncLastMessageForRoom(roomId) {
   const list = state.messagesByRoom[roomId] || [];
   if (list.length === 0) {
@@ -1748,7 +1753,7 @@ function updateComposerContextHost() {
   }
 
   if (sendBtn) {
-    sendBtn.innerHTML = icon('send');
+    sendBtn.innerHTML = renderComposerPngIcon('send.png', 'composer-send-icon');
     sendBtn.setAttribute('aria-label', 'Send message');
   }
 
@@ -1957,7 +1962,16 @@ function updateVoiceStatusHost() {
 
   if (micBtn) {
     micBtn.classList.toggle('is-listening', isVoiceListening);
-    micBtn.innerHTML = icon(isVoiceListening ? 'micOff' : 'mic');
+    const voiceIconFile = isVoiceListening ? 'mute.png' : 'microphone.png';
+    const targetSrc = `./assets/${voiceIconFile}`;
+    const existingImg = micBtn.querySelector('img.composer-png-icon');
+    if (existingImg) {
+      if (existingImg.getAttribute('src') !== targetSrc) {
+        existingImg.setAttribute('src', targetSrc);
+      }
+    } else {
+      micBtn.innerHTML = renderComposerPngIcon(voiceIconFile, 'composer-icon-mono');
+    }
     micBtn.setAttribute('aria-label', isVoiceListening ? 'Stop voice input' : 'Start voice input');
     micBtn.title = isVoiceListening ? 'Stop voice input' : 'Voice to text';
   }
@@ -2255,10 +2269,10 @@ function updateChatViewOnly() {
       <div id="attachment-preview-host"></div>
       <form class="composer-form" id="composer-form">
         <button type="button" class="icon-btn" id="emoji-toggle-btn" title="Insert emoji" aria-label="Open emoji picker">
-          ${icon('smile')}
+          ${renderComposerPngIcon('emoji.png', 'composer-icon-mono')}
         </button>
         <button type="button" class="icon-btn" id="attach-file-btn" title="Attach image or document" aria-label="Attach file">
-          ${icon('paperclip')}
+          ${renderComposerPngIcon('folder.png')}
         </button>
         <input type="file" id="attachment-file-input" accept="image/*,.pdf,.doc,.docx,.txt" class="sr-only" />
         <textarea
@@ -2268,13 +2282,13 @@ function updateChatViewOnly() {
           placeholder="Message ${escapeHtml(state.selectedChat.name)}..."
         >${escapeHtml(draft)}</textarea>
         <button type="button" class="icon-btn" id="voice-input-btn" title="Voice to text" aria-label="Start voice input">
-          ${icon('mic')}
+          ${renderComposerPngIcon(isVoiceListening ? 'mute.png' : 'microphone.png', 'composer-icon-mono')}
         </button>
         <button type="button" class="icon-btn" id="smart-reply-btn" title="Generate AI Smart Replies" aria-label="AI Smart Replies">
           <img src="./assets/smart-reply.png" alt="" class="smart-reply-icon" aria-hidden="true" />
         </button>
         <button type="submit" class="composer-send-btn" id="composer-send-btn" aria-label="Send message">
-          ${icon('send')}
+          ${renderComposerPngIcon('send.png', 'composer-send-icon')}
         </button>
       </form>
     </div>

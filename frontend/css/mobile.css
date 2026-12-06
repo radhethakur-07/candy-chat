@@ -553,6 +553,11 @@
     height: 19px;
   }
 
+  .composer-png-icon {
+    width: 18px;
+    height: 18px;
+  }
+
   .composer-send-btn {
     width: 36px;
     min-width: 36px;
