@@ -52,8 +52,8 @@ function renderAvatar(name, avatarUrl, { sizeClass = '', showStatus = false, isO
   `;
 }
 
-function renderPngIcon(fileName, extraClass = '') {
-  const cls = ['composer-png-icon', extraClass].filter(Boolean).join(' ');
+function renderPngIcon(fileName, extraClass = '', baseClass = 'composer-png-icon') {
+  const cls = [baseClass, extraClass].filter(Boolean).join(' ');
   return `<img src="./assets/${fileName}" alt="" class="${cls}" aria-hidden="true" />`;
 }
 
@@ -2673,22 +2673,22 @@ function renderWorkspace() {
       <!-- Mobile Bottom Navigation -->
       <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
         <button type="button" class="mobile-nav-btn ${state.mobileTab === 'chats' ? 'is-active' : ''}" data-mobile-nav="chats">
-          <span class="mobile-nav-pill">${icon('messageSquare')}</span>
+          <span class="mobile-nav-pill">${renderPngIcon('chat.png', 'is-mono', 'mobile-nav-icon')}</span>
           <span>Chats</span>
         </button>
         <button type="button" class="mobile-nav-btn ${state.mobileTab === 'contacts' ? 'is-active' : ''}" data-mobile-nav="contacts">
           <span class="mobile-nav-pill">
-            ${icon('users')}
+            ${renderPngIcon('contact.png', 'is-mono', 'mobile-nav-icon')}
             ${reqCount > 0 ? `<span class="mobile-nav-badge">${reqCount}</span>` : ''}
           </span>
           <span>Contacts</span>
         </button>
         <button type="button" class="mobile-nav-btn ${state.mobileTab === 'ai' ? 'is-active' : ''}" data-mobile-nav="ai">
-          <span class="mobile-nav-pill">${icon('sparkles')}</span>
+          <span class="mobile-nav-pill">${renderPngIcon('ai.png', 'is-mono', 'mobile-nav-icon')}</span>
           <span>AI</span>
         </button>
         <button type="button" class="mobile-nav-btn ${state.mobileTab === 'profile' ? 'is-active' : ''}" data-mobile-nav="profile">
-          <span class="mobile-nav-pill">${icon('user')}</span>
+          <span class="mobile-nav-pill">${renderPngIcon('profile.png', '', 'mobile-nav-icon')}</span>
           <span>Profile</span>
         </button>
       </nav>

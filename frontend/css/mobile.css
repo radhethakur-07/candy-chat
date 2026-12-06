@@ -396,6 +396,27 @@
     transition: background var(--transition-fast), color var(--transition-fast);
   }
 
+  .mobile-nav-icon {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+    transition: opacity var(--transition-fast), filter var(--transition-fast);
+  }
+
+  .mobile-nav-icon.is-mono {
+    opacity: 0.72;
+  }
+
+  .mobile-nav-btn.is-active .mobile-nav-icon.is-mono {
+    opacity: 1;
+  }
+
+  [data-theme="dark"] .mobile-nav-icon.is-mono {
+    filter: invert(0.9);
+  }
+
   .mobile-nav-badge {
     position: absolute;
     top: -2px;
