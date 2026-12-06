@@ -1,29 +1,37 @@
 /* ==========================================================================
-   CANDY CHAT — CRAFTED BENTO STUDIO DESIGN SYSTEM (3-Layer Tokens)
+   CANDY CHAT — MINT, SKY & EMERALD STUDIO DESIGN SYSTEM (3-Layer Tokens)
    Layer 1: Primitives -> Layer 2: Semantic -> Layer 3: Component & Layout
    ========================================================================== */
 
 :root {
-  /* 1. PRIMITIVE TOKENS (Botanical Stone, Forest Ink & Muted Emerald) */
-  --p-stone-50: #FAF9F5;
-  --p-stone-100: #F4F2EC;
-  --p-stone-200: #EFEDE7;
-  --p-stone-300: #E3DFD4;
-  --p-stone-400: #CFC9BA;
+  /* 1. PRIMITIVE TOKENS (Soft Mint, Sky Blue, Pure White & Deep Charcoal) */
+  --p-mint-50: #EEFBF4;
+  --p-mint-100: #D8F4E5;
+  --p-mint-200: #BEE9D3;
+  --p-sky-50: #EFF6FE;
+  --p-sky-100: #D8EAFE;
+  --p-sky-200: #BEDBFA;
+
+  --p-neutral-50: #F7FAF8;
+  --p-neutral-100: #F1F6F3;
+  --p-neutral-200: #E5ECE9;
+  --p-neutral-300: #D5E0DB;
   --p-white: #FFFFFF;
 
-  --p-pine-950: #111C17;
-  --p-pine-900: #192620;
-  --p-pine-700: #3E4D46;
-  --p-pine-500: #63736B;
-  --p-pine-400: #87968E;
+  --p-ink-950: #111C17;
+  --p-ink-900: #1A2722;
+  --p-ink-700: #4C5D56;
+  --p-ink-500: #75857F;
 
   --p-emerald-700: #085E42;
   --p-emerald-600: #0D7A57;
   --p-emerald-500: #15946B;
   --p-emerald-200: #BCE2D0;
-  --p-emerald-100: #E3F3EC;
-  --p-emerald-50: #EDF7F2;
+  --p-emerald-100: #E1F3EA;
+  --p-emerald-50: #ECF7F2;
+
+  --p-sky-accent: #3B82D6;
+  --p-sky-text: #1B589B;
 
   --p-amber-600: #A16818;
   --p-amber-100: #FBF4E4;
@@ -35,23 +43,24 @@
   --p-crimson-200: #F3CBC9;
 
   /* 2. SEMANTIC TOKENS (Light Mode Default) */
-  --bg-main: var(--p-stone-200);
+  --bg-main: #EAF5F1;
+  --bg-shell-gradient: linear-gradient(120deg, #E8F8F1 0%, #EFF6FC 100%);
   --surface-main: var(--p-white);
-  --surface-stage: var(--p-stone-50);
-  --surface-secondary: var(--p-stone-100);
-  --surface-tertiary: var(--p-stone-300);
-  --surface-hover: #F0EFE9;
+  --surface-stage: #F4FBF8;
+  --surface-secondary: var(--p-neutral-100);
+  --surface-tertiary: var(--p-neutral-200);
+  --surface-hover: #F2F7F4;
   --surface-elevated: var(--p-white);
-  --nav-backdrop: rgba(250, 249, 245, 0.88);
+  --nav-backdrop: rgba(255, 255, 255, 0.88);
   --backdrop-scrim: rgba(17, 28, 23, 0.42);
 
-  --text-heading: var(--p-pine-950);
-  --text-main: var(--p-pine-900);
-  --text-secondary: var(--p-pine-700);
-  --text-muted: var(--p-pine-500);
+  --text-heading: var(--p-ink-950);
+  --text-main: var(--p-ink-900);
+  --text-secondary: var(--p-ink-700);
+  --text-muted: var(--p-ink-500);
 
-  --border: var(--p-stone-300);
-  --border-strong: var(--p-stone-400);
+  --border: var(--p-neutral-200);
+  --border-strong: var(--p-neutral-300);
 
   --brand-accent: var(--p-emerald-600);
   --brand-hover: var(--p-emerald-700);
@@ -60,13 +69,19 @@
   --brand-soft-hover: var(--p-emerald-100);
   --brand-border: var(--p-emerald-200);
   --brand-text: var(--p-emerald-700);
-  --focus-ring: rgba(13, 122, 87, 0.24);
+  --focus-ring: rgba(13, 122, 87, 0.22);
+
+  --sky-accent: var(--p-sky-accent);
+  --sky-soft: var(--p-sky-50);
+  --sky-soft-hover: var(--p-sky-100);
+  --sky-border: var(--p-sky-200);
+  --sky-text: var(--p-sky-text);
 
   --success: var(--p-emerald-500);
   --success-bg: var(--p-emerald-50);
   --success-border: var(--p-emerald-200);
   --success-text: var(--p-emerald-700);
-  --status-offline: #BAC2BD;
+  --status-offline: #BAC4BF;
 
   --danger: var(--p-crimson-600);
   --danger-hover: var(--p-crimson-700);
@@ -105,10 +120,10 @@
   --space-10: 40px;
 
   --radius-xs: 6px;
-  --radius-sm: 9px;
+  --radius-sm: 10px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-xl: 22px;
   --radius-pill: 9999px;
 
   /* 3. COMPONENT & STUDIO LAYOUT TOKENS */
@@ -116,25 +131,32 @@
   --bento-pad: 12px;
   --bento-radius: 18px;
 
-  --bubble-in-bg: var(--p-white);
-  --bubble-in-border: var(--p-stone-300);
-  --bubble-out-bg: #E1F1E9;
+  --bubble-in-bg: rgba(255, 255, 255, 0.96);
+  --bubble-in-border: #DFEAE5;
+  --bubble-out-bg: #E2F4EB;
   --bubble-out-border: #BBDCCB;
-  --quote-in-bg: var(--p-stone-100);
-  --quote-out-bg: rgba(255, 255, 255, 0.72);
+  --quote-in-bg: var(--p-neutral-100);
+  --quote-out-bg: rgba(255, 255, 255, 0.78);
   --code-bg: rgba(17, 28, 23, 0.06);
-  --scrollbar-thumb: #CBC5B6;
-  --scrollbar-thumb-hover: #B3AC9B;
-  --skeleton-mid: #E4E0D5;
+  --scrollbar-thumb: #C3D0CA;
+  --scrollbar-thumb-hover: #A8B8B0;
+  --skeleton-mid: #E3EBE7;
 
-  /* Tactile Layered Elevation */
-  --shadow-xs: 0 1px 2px rgba(17, 28, 23, 0.04);
-  --shadow-sm: 0 2px 8px rgba(17, 28, 23, 0.05), 0 1px 2px rgba(17, 28, 23, 0.03);
-  --shadow-md: 0 10px 26px rgba(17, 28, 23, 0.08), 0 2px 6px rgba(17, 28, 23, 0.04);
-  --shadow-lg: 0 20px 44px rgba(17, 28, 23, 0.11), 0 6px 14px rgba(17, 28, 23, 0.05);
+  /* Dashboard Glass & Card Tokens */
+  --welcome-card-bg: linear-gradient(125deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 252, 249, 0.87) 55%, rgba(235, 245, 255, 0.87) 100%);
+  --welcome-card-border: rgba(255, 255, 255, 0.85);
+  --mint-card-top: linear-gradient(135deg, #CCEEDF 0%, #DCF6EA 100%);
+  --sky-card-top: linear-gradient(135deg, #D1E6FD 0%, #E1EFFF 100%);
+  --stage-messages-scrim: rgba(246, 252, 249, 0.80);
 
-  /* Shell Metrics */
-  --sidebar-width: 348px;
+  /* Soft Elevation */
+  --shadow-xs: 0 1px 2px rgba(17, 34, 29, 0.04);
+  --shadow-sm: 0 3px 10px rgba(17, 34, 29, 0.05), 0 1px 2px rgba(17, 34, 29, 0.03);
+  --shadow-md: 0 12px 28px rgba(17, 34, 29, 0.08), 0 2px 6px rgba(17, 34, 29, 0.04);
+  --shadow-lg: 0 22px 46px rgba(17, 34, 29, 0.11), 0 6px 14px rgba(17, 34, 29, 0.05);
+
+  /* Shell Metrics (23.5% viewport width sidebar on desktop) */
+  --sidebar-width: clamp(292px, 23.5vw, 352px);
   --header-height: 62px;
   --mobile-nav-height: 62px;
   --safe-top: env(safe-area-inset-top, 0px);
@@ -156,17 +178,18 @@
 }
 
 /* ==========================================================================
-   DARK THEME — Deep Moss Obsidian Studio (High-Contrast Tactile Bento)
+   DARK THEME — Deep Moss & Midnight Slate Studio
    ========================================================================== */
 [data-theme="dark"] {
-  --bg-main: #0B0F0D;
-  --surface-main: #121916;
-  --surface-stage: #101613;
-  --surface-secondary: #19221E;
-  --surface-tertiary: #222E29;
-  --surface-hover: #1E2924;
-  --surface-elevated: #17201C;
-  --nav-backdrop: rgba(18, 25, 22, 0.88);
+  --bg-main: #0B1210;
+  --bg-shell-gradient: linear-gradient(120deg, #0B1210 0%, #0D1419 100%);
+  --surface-main: #121B18;
+  --surface-stage: #0F1715;
+  --surface-secondary: #192420;
+  --surface-tertiary: #22302B;
+  --surface-hover: #1E2B26;
+  --surface-elevated: #17221E;
+  --nav-backdrop: rgba(18, 27, 24, 0.88);
   --backdrop-scrim: rgba(4, 8, 6, 0.68);
 
   --text-heading: #F1F6F3;
@@ -174,8 +197,8 @@
   --text-secondary: #9DB0A6;
   --text-muted: #76887E;
 
-  --border: #23302A;
-  --border-strong: #32433B;
+  --border: #23312C;
+  --border-strong: #32443D;
 
   --brand-accent: #22A87B;
   --brand-hover: #2EBD8C;
@@ -185,6 +208,12 @@
   --brand-border: rgba(54, 194, 146, 0.34);
   --brand-text: #5FE0B3;
   --focus-ring: rgba(46, 189, 140, 0.28);
+
+  --sky-accent: #4B96EC;
+  --sky-soft: rgba(75, 150, 236, 0.14);
+  --sky-soft-hover: rgba(75, 150, 236, 0.22);
+  --sky-border: rgba(75, 150, 236, 0.32);
+  --sky-text: #8CC2FF;
 
   --success: #34C38F;
   --success-bg: rgba(52, 195, 143, 0.14);
@@ -202,16 +231,22 @@
   --warning-bg: rgba(223, 158, 67, 0.14);
   --warning-border: rgba(223, 158, 67, 0.32);
 
-  --bubble-in-bg: #17201C;
-  --bubble-in-border: #26342D;
-  --bubble-out-bg: #142E24;
+  --bubble-in-bg: #17221E;
+  --bubble-in-border: #26352E;
+  --bubble-out-bg: #143025;
   --bubble-out-border: #25503F;
-  --quote-in-bg: #111815;
-  --quote-out-bg: rgba(11, 15, 13, 0.56);
+  --quote-in-bg: #111916;
+  --quote-out-bg: rgba(11, 18, 16, 0.56);
   --code-bg: rgba(235, 245, 240, 0.08);
   --scrollbar-thumb: #2D3B34;
   --scrollbar-thumb-hover: #3F5148;
   --skeleton-mid: #1F2B25;
+
+  --welcome-card-bg: linear-gradient(125deg, rgba(20, 31, 27, 0.90) 0%, rgba(18, 28, 25, 0.88) 55%, rgba(18, 27, 36, 0.88) 100%);
+  --welcome-card-border: rgba(255, 255, 255, 0.09);
+  --mint-card-top: linear-gradient(135deg, rgba(24, 72, 54, 0.72) 0%, rgba(20, 62, 48, 0.60) 100%);
+  --sky-card-top: linear-gradient(135deg, rgba(24, 58, 96, 0.72) 0%, rgba(22, 52, 86, 0.60) 100%);
+  --stage-messages-scrim: rgba(11, 18, 16, 0.86);
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.26);
   --shadow-sm: 0 3px 10px rgba(0, 0, 0, 0.35);

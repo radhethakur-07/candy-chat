@@ -308,12 +308,7 @@ img {
   background-color: var(--brand-soft);
   color: var(--brand-accent);
   border: 1px solid var(--brand-border);
-  animation: voice-pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes voice-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(240, 107, 79, 0.34); }
-  50% { box-shadow: 0 0 0 5px rgba(240, 107, 79, 0); }
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .icon-btn:disabled {
@@ -468,9 +463,9 @@ img {
 }
 
 .avatar-group {
-  background-color: var(--brand-soft);
-  color: var(--brand-text);
-  border-color: var(--brand-border);
+  background-color: var(--sky-soft);
+  color: var(--sky-text);
+  border-color: var(--sky-border);
 }
 
 .status-dot {
@@ -517,12 +512,27 @@ img {
   border: 1px solid var(--border);
 }
 
-.badge-pill.is-sage {
+.badge-pill.is-sage,
+.badge-pill.is-mint {
   background-color: var(--success-bg);
   color: var(--success-text);
   border-color: var(--success-border);
 }
 
+.badge-pill.is-sky {
+  background-color: var(--sky-soft);
+  color: var(--sky-text);
+  border-color: var(--sky-border);
+}
+
+.badge-pill.is-ai-pill {
+  background-color: var(--surface-main);
+  color: var(--text-heading);
+  border-color: var(--border);
+  box-shadow: var(--shadow-xs);
+}
+
+.badge-pill.is-accent,
 .badge-pill.is-coral,
 .badge-pill.is-blue {
   background-color: var(--brand-soft);
@@ -583,7 +593,6 @@ img {
   padding: 12px 14px;
   background: var(--surface-elevated);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--brand-accent);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   color: var(--text-main);
@@ -592,11 +601,11 @@ img {
 }
 
 .toast.is-success {
-  border-left-color: var(--success);
+  border-color: var(--success-border);
 }
 
 .toast.is-error {
-  border-left-color: var(--danger);
+  border-color: var(--danger-border);
 }
 
 .toast-icon {

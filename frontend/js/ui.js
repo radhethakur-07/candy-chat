@@ -22,7 +22,7 @@ export function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', normalized);
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', normalized === 'dark' ? '#0B0F0D' : '#EFEDE7');
+    metaTheme.setAttribute('content', normalized === 'dark' ? '#0B1210' : '#EAF5F1');
   }
   try {
     localStorage.setItem(STORAGE_KEYS.THEME, normalized);

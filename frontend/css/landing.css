@@ -274,17 +274,6 @@
   border-color: var(--brand-border);
 }
 
-.showcase-conv-item.is-selected::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--brand-accent);
-}
-
 .showcase-conv-meta {
   min-width: 0;
   flex: 1;
@@ -406,9 +395,8 @@
 .preview-ai-note {
   padding: 7px 10px;
   border-radius: var(--radius-xs);
-  background: var(--surface-main);
+  background: var(--brand-soft);
   border: 1px solid var(--brand-border);
-  border-left: 3px solid var(--brand-accent);
   display: flex;
   flex-direction: column;
   gap: 2px;

@@ -2,22 +2,75 @@
    CANDY CHAT — RESPONSIVE & MOBILE WORKSPACE STYLESHEET
    ========================================================================== */
 
+/* Compact Desktop / Landscape Tablet Tuning (1024px – 1140px) */
+@media (min-width: 1024px) and (max-width: 1140px) {
+  .stage-welcome-body {
+    grid-template-columns: minmax(0, 1fr) 176px;
+    gap: 14px;
+  }
+
+  .stage-welcome-art {
+    max-width: 172px;
+    max-height: 162px;
+  }
+
+  .stage-tile-art {
+    height: 78px;
+    max-width: 96px;
+  }
+}
+
 /* Tablet Layout (768px – 1023px) */
 @media (min-width: 768px) and (max-width: 1023px) {
   :root {
-    --sidebar-width: 288px;
+    --sidebar-width: 280px;
     --bento-gap: 8px;
     --bento-pad: 8px;
     --bento-radius: 14px;
   }
 
+  .sidebar-header {
+    padding: 0 10px;
+    gap: 4px;
+  }
+
+  .sidebar-header .brand-title {
+    font-size: 14.5px;
+  }
+
+  .sidebar-header .header-actions .icon-btn {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+  }
+
+  .stage-welcome {
+    padding: 20px 18px;
+  }
+
   .stage-bento-welcome {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
 
   .stage-welcome-card {
     grid-column: span 1;
-    padding: 22px;
+    padding: 20px 20px 0 20px;
+  }
+
+  .stage-welcome-body {
+    grid-template-columns: minmax(0, 1fr) 150px;
+    gap: 14px;
+  }
+
+  .stage-welcome-copy {
+    padding-bottom: 20px;
+  }
+
+  .stage-welcome-art {
+    max-width: 150px;
+    max-height: 148px;
   }
 
   .messages-scroll {
@@ -173,13 +226,37 @@
     box-shadow: none;
   }
 
+  .stage-welcome {
+    padding: 18px 14px;
+  }
+
   .stage-bento-welcome {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
 
   .stage-welcome-card {
     grid-column: span 1;
-    padding: 20px;
+    padding: 18px 18px 0 18px;
+  }
+
+  .stage-welcome-body {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .stage-welcome-copy {
+    padding-bottom: 4px;
+  }
+
+  .stage-welcome-art-wrap {
+    justify-content: center;
+  }
+
+  .stage-welcome-art {
+    max-height: 145px;
+    max-width: 170px;
+    object-position: bottom center;
   }
 
   /* Touch Targets >= 44px */

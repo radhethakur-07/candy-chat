@@ -1011,16 +1011,28 @@ function buildConversationListMarkup() {
     const unread = state.unreadByRoom[roomId] || 0;
     const typing = state.typingUsersByRoom[roomId];
 
+    const channelKindLabel = isGlobal
+      ? 'Public'
+      : isGroup
+        ? 'Group'
+        : '';
+
+    const defaultRoleText = isGlobal
+      ? 'Public Channel'
+      : isGroup
+        ? `Private Group • ${(contact.members || []).length} members`
+        : 'Private Chat';
+
     const previewText = typing
       ? (isGroup || isGlobal ? `${typing.userName || 'Someone'} is typing...` : 'Typing...')
       : last?.text
         ? ((isGroup || isGlobal) && last.senderName ? `${last.senderName}: ${last.text}` : last.text)
-        : contact.role || 'Tap to message';
+        : defaultRoleText;
 
     return `
       <button
         type="button"
-        class="conversation-item ${isSelected ? 'is-selected' : ''}"
+        class="conversation-item ${isSelected ? 'is-selected' : ''} ${isGlobal ? 'is-public-channel' : 'is-private-chat'}"
         data-contact-id="${escapeHtml(contact._id)}"
       >
         ${renderAvatar(contact.name, contact.avatar, {
@@ -1031,7 +1043,10 @@ function buildConversationListMarkup() {
         })}
         <div class="conversation-meta">
           <div class="conversation-top">
-            <span class="conversation-name">${escapeHtml(contact.name)}</span>
+            <div class="conversation-title-row">
+              <span class="conversation-name">${escapeHtml(contact.name)}</span>
+              ${channelKindLabel && last?.text ? `<span class="conv-kind-pill ${isGlobal ? 'is-public' : 'is-group'}">${channelKindLabel}</span>` : ''}
+            </div>
             ${last?.time ? `<span class="conversation-time">${escapeHtml(last.time)}</span>` : ''}
           </div>
           <div class="conversation-bottom">
@@ -2180,41 +2195,56 @@ function updateChatViewOnly() {
     stage.innerHTML = `
       <div class="stage-welcome">
         <div class="stage-bento-welcome">
-          <div class="stage-welcome-card">
+          <section class="stage-welcome-card" aria-label="Welcome dashboard">
             <div class="stage-welcome-head">
               <div class="stage-welcome-logo-wrap">
                 <img src="./assets/logo_.png" alt="Candy Chat" class="stage-welcome-logo" />
               </div>
-              <span class="badge-pill is-accent">${icon('sparkles')} Gemini AI Ready</span>
+              <span class="badge-pill is-ai-pill">${icon('sparkles')} Gemini AI Ready</span>
             </div>
-            <h2 class="stage-welcome-title">
-              Welcome back, <span class="font-editorial">${escapeHtml(state.myName)}</span>
-            </h2>
-            <p class="stage-welcome-desc">
-              Pick any conversation on the left, organize a private group chat with friends, or drop into the public Global Group.
-            </p>
-            <div class="stage-welcome-features">
-              <span class="badge-pill is-sage">${icon('users')} ${friendsCount} ${friendsCount === 1 ? 'Friend' : 'Friends'}</span>
-              <span class="badge-pill is-accent">${icon('messageSquare')} ${groupsCount} ${groupsCount === 1 ? 'Group' : 'Groups'}</span>
-            </div>
-          </div>
 
-          <button type="button" class="stage-action-tile is-primary" id="welcome-create-group">
-            <div class="stage-tile-top">
-              <span class="stage-tile-icon">${icon('plus')}</span>
-              <span class="stage-tile-arrow">${icon('arrowRight')}</span>
+            <div class="stage-welcome-body">
+              <div class="stage-welcome-copy">
+                <h2 class="stage-welcome-title">
+                  Welcome back, <span class="font-editorial">${escapeHtml(state.myName)}</span>
+                </h2>
+                <p class="stage-welcome-desc">
+                  Pick any conversation on the left, organize a private group chat with friends, or drop into the public Global Group.
+                </p>
+                <div class="stage-welcome-features">
+                  <span class="badge-pill is-mint">${icon('users')} ${friendsCount} ${friendsCount === 1 ? 'Friend' : 'Friends'}</span>
+                  <span class="badge-pill is-sky">${icon('messageSquare')} ${groupsCount} ${groupsCount === 1 ? 'Group' : 'Groups'}</span>
+                </div>
+              </div>
+
+              <div class="stage-welcome-art-wrap" aria-hidden="true">
+                <img src="./assets/welcome_back.png" alt="" class="stage-welcome-art" />
+              </div>
             </div>
-            <div class="stage-tile-title">New Group Chat</div>
-            <div class="stage-tile-desc">Bring friends together in a private shared room.</div>
+          </section>
+
+          <button type="button" class="stage-action-tile is-mint-card" id="welcome-create-group">
+            <div class="stage-tile-hero">
+              <span class="stage-tile-icon">${icon('plus')}</span>
+              <img src="./assets/group.png" alt="" class="stage-tile-art" aria-hidden="true" />
+              <span class="stage-tile-arrow" aria-hidden="true">${icon('arrowRight')}</span>
+            </div>
+            <div class="stage-tile-body">
+              <div class="stage-tile-title">New Group Chat</div>
+              <div class="stage-tile-desc">Bring friends together in a private shared room.</div>
+            </div>
           </button>
 
-          <button type="button" class="stage-action-tile" id="welcome-open-global">
-            <div class="stage-tile-top">
+          <button type="button" class="stage-action-tile is-sky-card" id="welcome-open-global">
+            <div class="stage-tile-hero">
               <span class="stage-tile-icon">${icon('globe')}</span>
-              <span class="stage-tile-arrow">${icon('arrowRight')}</span>
+              <img src="./assets/global.png" alt="" class="stage-tile-art" aria-hidden="true" />
+              <span class="stage-tile-arrow" aria-hidden="true">${icon('arrowRight')}</span>
             </div>
-            <div class="stage-tile-title">Open Global Group</div>
-            <div class="stage-tile-desc">Join the public Candy Chat community channel.</div>
+            <div class="stage-tile-body">
+              <div class="stage-tile-title">Open Global Group</div>
+              <div class="stage-tile-desc">Join the public Candy Chat community channel.</div>
+            </div>
           </button>
         </div>
       </div>
