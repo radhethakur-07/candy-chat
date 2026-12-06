@@ -1114,7 +1114,7 @@ function updateChatHeader() {
       </button>
 
       <button type="button" class="btn btn-coral-soft btn-ai-summary" id="ai-summarize-btn" title="Summarize conversation">
-        ${icon('sparkles')}
+        <img src="./assets/ai-summary.png" alt="" class="btn-ai-summary-icon" aria-hidden="true" />
         <span class="btn-label">AI Summary</span>
       </button>
 
@@ -2271,7 +2271,7 @@ function updateChatViewOnly() {
           ${icon('mic')}
         </button>
         <button type="button" class="icon-btn" id="smart-reply-btn" title="Generate AI Smart Replies" aria-label="AI Smart Replies">
-          ${icon('sparkles')}
+          <img src="./assets/smart-reply.png" alt="" class="smart-reply-icon" aria-hidden="true" />
         </button>
         <button type="submit" class="composer-send-btn" id="composer-send-btn" aria-label="Send message">
           ${icon('send')}

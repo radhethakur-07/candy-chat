@@ -781,6 +781,14 @@
   height: 14px;
 }
 
+.btn-ai-summary-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
 /* Header & Context Dropdown Menus */
 .dropdown-menu {
   position: absolute;
@@ -1820,6 +1828,14 @@
 
 #smart-reply-btn {
   color: var(--brand-text);
+}
+
+.smart-reply-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
 }
 
 #smart-reply-btn:hover,
