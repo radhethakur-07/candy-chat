@@ -8,8 +8,10 @@ export function getTheme() {
 
 export function syncThemeToggleButtons() {
   const isDark = getTheme() === 'dark';
+  const toggleIconFile = isDark ? 'light_mode_toggle.png' : 'dark_mode_toggle.png';
+  const toggleIconHtml = `<img src="./assets/${toggleIconFile}" alt="" class="theme-toggle-png" aria-hidden="true" />`;
   document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
-    btn.innerHTML = `${icon(isDark ? 'sun' : 'moon')}${btn.hasAttribute('data-theme-label') ? `<span>${isDark ? 'Light Mode' : 'Dark Mode'}</span>` : ''}`;
+    btn.innerHTML = `${toggleIconHtml}${btn.hasAttribute('data-theme-label') ? `<span>${isDark ? 'Light Mode' : 'Dark Mode'}</span>` : ''}`;
     btn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
     btn.setAttribute('aria-pressed', String(isDark));
     btn.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';

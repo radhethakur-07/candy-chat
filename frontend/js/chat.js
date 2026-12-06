@@ -2602,10 +2602,10 @@ function renderWorkspace() {
               ${icon('moon')}
             </button>
             <button type="button" class="icon-btn" id="open-saved-btn" title="Saved Messages" aria-label="Saved messages">
-              ${icon('bookmark')}
+              ${renderPngIcon('save.png', 'composer-icon-mono', 'header-png-icon')}
             </button>
             <button type="button" class="icon-btn" id="open-notifications-btn" title="Friend Requests" aria-label="Friend requests">
-              ${icon('bell')}
+              ${renderPngIcon(reqCount > 0 ? 'notification.png' : 'bell.png', 'composer-icon-mono', 'header-png-icon')}
               ${reqCount > 0 ? `<span class="notif-dot">${reqCount}</span>` : ''}
             </button>
           </div>
