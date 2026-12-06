@@ -139,13 +139,12 @@ export function renderAuthView(root, onAuthenticated) {
                   <img src="./assets/logo_.png" alt="Candy Chat" width="30" height="30" decoding="sync" class="auth-ed-logo" />
                   <span>Candy Chat</span>
                 </div>
-                <span class="badge-pill is-accent">${icon('sparkles')} Gemini AI</span>
               </div>
 
               <div class="auth-ed-copy">
                 <h2 class="auth-ed-title">Talk <span class="font-editorial">naturally</span> across languages.</h2>
                 <p class="auth-ed-desc">
-                  Real-time direct messages and private groups paired with inline translation, conversation summaries, and context-aware smart replies.
+                  Direct messages and private groups with inline translation, conversation summaries, and quick smart replies.
                 </p>
               </div>
             </div>
@@ -168,13 +167,13 @@ export function renderAuthView(root, onAuthenticated) {
             <div class="auth-bento-mini-grid">
               <div class="auth-bento-mini">
                 <span class="auth-mini-icon">${icon('messageSquare')}</span>
-                <strong>Live Socket.IO Rooms</strong>
-                <span>Online presence, typing indicators, and instant receipts.</span>
+                <strong>Instant Messaging</strong>
+                <span>Online status, typing indicators, and read receipts.</span>
               </div>
               <div class="auth-bento-mini">
                 <span class="auth-mini-icon">${icon('shieldCheck')}</span>
-                <strong>OTP &amp; JWT Access</strong>
-                <span>Verified accounts with private group member controls.</span>
+                <strong>Verified Accounts</strong>
+                <span>Email verification with private group member controls.</span>
               </div>
             </div>
           </div>
@@ -212,7 +211,7 @@ export function renderAuthView(root, onAuthenticated) {
                   ${isVerify
                     ? 'Enter the 6-digit verification code we sent to activate your workspace.'
                     : isSignup
-                      ? 'Set up your profile with email OTP verification.'
+                      ? 'Set up your profile with email verification.'
                       : 'Welcome back — pick up your conversations right where you left off.'}
                 </p>
               </div>
@@ -353,12 +352,6 @@ export function renderAuthView(root, onAuthenticated) {
                 </form>
               `}
             </section>
-
-            <div class="auth-trust-strip">
-              <span class="auth-trust-item">${icon('shieldCheck')} Email OTP Verified</span>
-              <span class="auth-trust-item">${icon('sparkles')} Gemini AI Ready</span>
-              <span class="auth-trust-item">${icon('messageSquare')} Real-Time Messaging</span>
-            </div>
           </div>
         </section>
       </div>

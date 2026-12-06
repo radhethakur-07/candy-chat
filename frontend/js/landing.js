@@ -77,17 +77,12 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
         <section class="landing-hero">
           <div class="landing-container landing-hero-grid">
             <div class="landing-hero-copy">
-              <span class="landing-eyebrow">
-                ${icon('sparkles')}
-                <span>Crafted Bento Messaging + Gemini AI</span>
-              </span>
-
               <h1 class="landing-hero-title">
                 Conversations that feel <span class="font-editorial">effortless.</span>
               </h1>
 
               <p class="landing-hero-desc">
-                Stay connected, collaborate with friends, and communicate smarter with real-time messaging and built-in AI.
+                Message friends one-on-one, collaborate in private groups, and communicate clearly across languages.
               </p>
 
               <div class="landing-hero-cta">
@@ -106,12 +101,6 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
                   </button>
                 `}
               </div>
-
-              <div class="landing-highlights">
-                <span class="landing-highlight-item">${icon('check')} Instant Socket.IO rooms</span>
-                <span class="landing-highlight-item">${icon('check')} Private groups &amp; friends</span>
-                <span class="landing-highlight-item">${icon('check')} OTP &amp; JWT secured</span>
-              </div>
             </div>
 
             <!-- Tactile Framed Bento Workspace Showcase -->
@@ -120,7 +109,6 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
                 <aside class="showcase-sidebar">
                   <div class="showcase-sb-head">
                     <span class="showcase-sb-title">Conversations</span>
-                    <span class="badge-pill is-sage showcase-live-pill">Live</span>
                   </div>
 
                   <div class="showcase-conv-list">
@@ -158,15 +146,10 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
                       <div>
                         <div class="showcase-peer-name">Product Sprint</div>
                         <div class="showcase-peer-status">
-                          <span class="inline-status-dot"></span>
                           <span>4 members • 3 online</span>
                         </div>
                       </div>
                     </div>
-                    <span class="badge-pill is-accent showcase-ai-pill">
-                      ${icon('sparkles')}
-                      <span>AI Summary</span>
-                    </span>
                   </div>
 
                   <div class="landing-preview-body">
@@ -176,10 +159,6 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
                       <div class="preview-ai-note">
                         <span class="preview-ai-tag">${icon('languages')} Japanese → English</span>
                         <span>Can we move the design review to 3 PM? I updated the deck.</span>
-                      </div>
-                      <div class="showcase-reactions">
-                        <span class="showcase-react-pill">👍 3</span>
-                        <span class="showcase-react-pill">🔥 2</span>
                       </div>
                     </div>
 
@@ -215,10 +194,9 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
         <section class="landing-features" id="features">
           <div class="landing-container">
             <div class="landing-section-head">
-              <span class="landing-section-kicker">Designed as a Bento Studio</span>
               <h2 class="landing-section-title">Everything required for <span class="font-editorial">clear</span> conversations</h2>
               <p class="landing-section-sub">
-                Focused real-time messaging modules and built-in Gemini AI utilities organized in calm, tactile containers.
+                Direct messages, private groups, and built-in language tools organized cleanly in one workspace.
               </p>
             </div>
 
@@ -227,34 +205,22 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
               <article class="landing-bento-card col-span-7">
                 <div class="bento-top">
                   <div class="landing-feature-icon">${icon('messageSquare')}</div>
-                  <span class="badge-pill is-sage">Socket.IO Live</span>
                 </div>
-                <h3>Real-time 1-on-1 &amp; private group rooms</h3>
+                <h3>Direct &amp; private group rooms</h3>
                 <p>
-                  Connect instantly with friends, spin up private group spaces, or join the public Global Channel with live presence dots, typing indicators, and read receipts.
+                  Connect with friends, create private group chats, or join the public Global Channel with online status, typing indicators, and read receipts.
                 </p>
-                <div class="bento-mini-bar">
-                  <span class="bento-chip"><span class="inline-status-dot"></span> Online status</span>
-                  <span class="bento-chip">Typing sync</span>
-                  <span class="bento-chip">Read receipts</span>
-                  <span class="bento-chip">Friend requests</span>
-                </div>
               </article>
 
               <!-- Tile 2 (5 cols - Accent Bento Card) -->
               <article class="landing-bento-card col-span-5 is-accent-card">
                 <div class="bento-top">
                   <div class="landing-feature-icon is-accent">${icon('sparkles')}</div>
-                  <span class="badge-pill is-accent">Gemini AI</span>
                 </div>
                 <h3>Inline translation, smart replies &amp; summaries</h3>
                 <p>
-                  Translate any message across languages inside the thread, summarize long group chats, or draft tone-matched replies cleanly.
+                  Translate any message across languages inside the thread, summarize long group chats, or draft quick contextual replies cleanly.
                 </p>
-                <div class="bento-mini-bar">
-                  <span class="bento-chip is-accent">8+ languages</span>
-                  <span class="bento-chip is-accent">3 reply tones</span>
-                </div>
               </article>
 
               <!-- Tile 3 (4 cols) -->
@@ -262,7 +228,7 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
                 <div class="landing-feature-icon">${icon('mic')}</div>
                 <h3>Voice-to-text &amp; emoji picker</h3>
                 <p>
-                  Dictate messages hands-free via Web Speech API or browse 8 searchable emoji categories and quick reaction pills.
+                  Dictate messages hands-free or browse searchable emojis and quick reactions.
                 </p>
               </article>
 
@@ -271,16 +237,16 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
                 <div class="landing-feature-icon">${icon('paperclip')}</div>
                 <h3>Images, docs &amp; readable code</h3>
                 <p>
-                  Share compressed images with a clean lightbox, attach PDF or text files, and render clickable links plus monospace code spans.
+                  Share compressed photos with fullscreen previews, attach PDF or text files, and read links and inline code clearly.
                 </p>
               </article>
 
               <!-- Tile 5 (4 cols) -->
               <article class="landing-bento-card col-span-4">
                 <div class="landing-feature-icon">${icon('shieldCheck')}</div>
-                <h3>Email OTP &amp; theme parity</h3>
+                <h3>Verified access &amp; theme switching</h3>
                 <p>
-                  Authenticated sessions via OTP + JWT alongside Botanical Light and Deep Pine Dark themes tuned for readability.
+                  Signed sessions with email verification alongside comfortable Light and Dark themes.
                 </p>
               </article>
 
@@ -289,18 +255,11 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
                 <div class="bento-horiz-copy">
                   <div class="bento-top">
                     <div class="landing-feature-icon">${icon('search')}</div>
-                    <span class="badge-pill">Workspace Productivity</span>
                   </div>
-                  <h3>In-chat search, pinned announcements, forwarding &amp; saved bookmarks</h3>
+                  <h3>In-chat search, pinned messages, forwarding &amp; bookmarks</h3>
                   <p>
-                    Filter any room by text, sender, media, links, or date range. Quote-reply, edit messages, forward across rooms, pin announcements, and bookmark saved items.
+                    Filter conversations by text, sender, media, links, or date. Quote-reply, edit messages, forward across rooms, pin announcements, and save important notes.
                   </p>
-                </div>
-                <div class="bento-mini-bar">
-                  <span class="bento-chip">${icon('reply')} Quote reply</span>
-                  <span class="bento-chip">${icon('pin')} Pinned banner</span>
-                  <span class="bento-chip">${icon('forward')} Forward rooms</span>
-                  <span class="bento-chip">${icon('bookmark')} Saved drawer</span>
                 </div>
               </article>
             </div>
@@ -314,7 +273,7 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
             <img src="./assets/logo_.png" alt="" class="landing-footer-logo" />
             <div>
               <div class="landing-footer-name">Candy Chat</div>
-              <p class="landing-footer-note">Crafted Bento messaging workspace &amp; built-in Gemini AI.</p>
+              <p class="landing-footer-note">Messaging workspace for friends, groups, and community rooms.</p>
             </div>
           </div>
 

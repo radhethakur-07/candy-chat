@@ -826,8 +826,8 @@ function openGroupInfoModal(groupContact) {
           <div style="min-width:0;flex:1;">
             <div style="font-family:var(--font-heading);font-size:17px;font-weight:600;color:var(--text-heading);">${escapeHtml(currentGroup.name)}</div>
             ${currentGroup.description ? `<div style="font-size:13px;color:var(--text-secondary);margin-top:2px;">${escapeHtml(currentGroup.description)}</div>` : ''}
-            <div style="margin-top:6px;">
-              <span class="badge-pill is-sage">${members.length} members</span>
+            <div style="margin-top:4px;font-size:12.5px;color:var(--text-secondary);">
+              ${members.length} members
             </div>
           </div>
         </div>
@@ -849,7 +849,7 @@ function openGroupInfoModal(groupContact) {
                       <div style="font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(m.email)}</div>
                     </div>
                   </div>
-                  ${isCreator ? '<span class="badge-pill is-coral">Creator</span>' : ''}
+                  ${isCreator ? '<span style="font-size:12px;font-weight:600;color:var(--text-muted);flex-shrink:0;">Creator</span>' : ''}
                 </div>
               `;
             }).join('')}
@@ -973,15 +973,7 @@ function updateShellClasses() {
 }
 
 function updateConnectionBanner() {
-  const badge = rootEl?.querySelector('#socket-status-pill');
-  if (!badge) return;
-  if (state.socketConnected) {
-    badge.className = 'badge-pill is-sage';
-    badge.innerHTML = `<span class="inline-status-dot"></span><span>Live</span>`;
-  } else {
-    badge.className = 'badge-pill';
-    badge.innerHTML = `${icon('wifiOff')}<span>Sync</span>`;
-  }
+  // Status is surfaced via actionable errors/toasts when disconnected
 }
 
 function buildConversationListMarkup() {
@@ -1011,17 +1003,11 @@ function buildConversationListMarkup() {
     const unread = state.unreadByRoom[roomId] || 0;
     const typing = state.typingUsersByRoom[roomId];
 
-    const channelKindLabel = isGlobal
-      ? 'Public'
-      : isGroup
-        ? 'Group'
-        : '';
-
     const defaultRoleText = isGlobal
       ? 'Public Channel'
       : isGroup
-        ? `Private Group • ${(contact.members || []).length} members`
-        : 'Private Chat';
+        ? `${(contact.members || []).length} members`
+        : 'Tap to message';
 
     const previewText = typing
       ? (isGroup || isGlobal ? `${typing.userName || 'Someone'} is typing...` : 'Typing...')
@@ -1043,10 +1029,7 @@ function buildConversationListMarkup() {
         })}
         <div class="conversation-meta">
           <div class="conversation-top">
-            <div class="conversation-title-row">
-              <span class="conversation-name">${escapeHtml(contact.name)}</span>
-              ${channelKindLabel && last?.text ? `<span class="conv-kind-pill ${isGlobal ? 'is-public' : 'is-group'}">${channelKindLabel}</span>` : ''}
-            </div>
+            <span class="conversation-name">${escapeHtml(contact.name)}</span>
             ${last?.time ? `<span class="conversation-time">${escapeHtml(last.time)}</span>` : ''}
           </div>
           <div class="conversation-bottom">
@@ -1092,7 +1075,7 @@ function updateChatHeader() {
   const statusText = typing
     ? `${typing.userName || 'Contact'} is typing...`
     : isGlobal
-      ? 'Public channel • All verified users'
+      ? 'Public channel'
       : isGroup
         ? `${(contact.members || []).length} members${groupOnlineCount > 0 ? ` • ${groupOnlineCount} online` : ''}`
         : online
@@ -1130,7 +1113,7 @@ function updateChatHeader() {
         ${icon('search')}
       </button>
 
-      <button type="button" class="btn btn-coral-soft btn-ai-summary" id="ai-summarize-btn" title="Summarize conversation with Gemini AI">
+      <button type="button" class="btn btn-coral-soft btn-ai-summary" id="ai-summarize-btn" title="Summarize conversation">
         ${icon('sparkles')}
         <span class="btn-label">AI Summary</span>
       </button>
@@ -1256,7 +1239,7 @@ function openForwardModal(msg) {
 
   const previewText = msg.text?.trim()
     ? msg.text.trim().slice(0, 110)
-    : (msg.fileName ? `📎 ${msg.fileName}` : 'Shared media');
+    : (msg.fileName || 'Shared media');
 
   openModal({
     title: 'Forward Message',
@@ -1379,7 +1362,7 @@ function openPinnedMessagesModal(roomId) {
                   ${escapeHtml(m.senderName || 'Participant')} • ${escapeHtml(m.time || '')}
                 </div>
                 <div style="font-size:13.5px;color:var(--text-main);margin-top:3px;word-break:break-word;">
-                  ${escapeHtml(m.text?.trim() || (m.fileName ? `📎 ${m.fileName}` : 'Attachment'))}
+                  ${escapeHtml(m.text?.trim() || m.fileName || 'Attachment')}
                 </div>
               </div>
               <div class="request-actions">
@@ -1451,7 +1434,7 @@ async function openSavedMessagesModal() {
               ${escapeHtml(chatLabel)} • ${escapeHtml(m.senderName || 'Participant')} (${escapeHtml(m.time || '')})
             </div>
             <div style="font-size:13.5px;color:var(--text-main);margin-top:4px;word-break:break-word;">
-              ${escapeHtml(m.text?.trim() || (m.fileName ? `📎 ${m.fileName}` : 'Attachment'))}
+              ${escapeHtml(m.text?.trim() || m.fileName || 'Attachment')}
             </div>
           </div>
           <div class="request-actions">
@@ -1554,7 +1537,7 @@ function updatePinnedBanner() {
     return;
   }
   const latest = pinned[pinned.length - 1];
-  const snippet = latest.text?.trim() || (latest.fileName ? `📎 ${latest.fileName}` : 'Attachment');
+  const snippet = latest.text?.trim() || latest.fileName || 'Attachment';
   host.innerHTML = `
     <div class="pinned-banner">
       <button type="button" class="pinned-banner-main" id="pinned-jump-btn" title="Jump to pinned message">
@@ -1618,7 +1601,7 @@ function renderSearchResultsOnly() {
         <strong>${escapeHtml(m.senderName || 'Participant')}</strong>
         <span>${escapeHtml(m.time || '')}</span>
       </div>
-      <div class="search-result-text">${escapeHtml(m.text?.trim() || (m.fileName ? `📎 ${m.fileName}` : 'Attachment'))}</div>
+      <div class="search-result-text">${escapeHtml(m.text?.trim() || m.fileName || 'Attachment')}</div>
     </button>
   `).join('');
 
@@ -1770,7 +1753,7 @@ function updateComposerContextHost() {
   }
 
   if (state.replyingTo) {
-    const snippet = state.replyingTo.text?.trim() || (state.replyingTo.fileName ? `📎 ${state.replyingTo.fileName}` : 'Attachment');
+    const snippet = state.replyingTo.text?.trim() || state.replyingTo.fileName || 'Attachment';
     host.innerHTML = `
       <div class="composer-context-bar">
         <div class="composer-context-info">
@@ -2200,7 +2183,6 @@ function updateChatViewOnly() {
               <div class="stage-welcome-logo-wrap">
                 <img src="./assets/logo_.png" alt="Candy Chat" class="stage-welcome-logo" />
               </div>
-              <span class="badge-pill is-ai-pill">${icon('sparkles')} Gemini AI Ready</span>
             </div>
 
             <div class="stage-welcome-body">
@@ -2438,7 +2420,7 @@ function updateMobileTabViews() {
                         <div class="text-truncate" style="font-size:12px;color:${online ? 'var(--success-text)' : 'var(--text-secondary)'};">${online ? 'Online' : escapeHtml(f.email)}</div>
                       </div>
                     </div>
-                    <span class="badge-pill is-coral" style="flex-shrink:0;">${icon('messageSquare')} Chat</span>
+                    <span style="color:var(--text-muted);display:inline-flex;flex-shrink:0;">${icon('arrowRight')}</span>
                   </button>
                 `;
               }).join('')}
@@ -2484,9 +2466,6 @@ function updateMobileTabViews() {
     profileView.innerHTML = `
       <header class="mobile-panel-header">
         <h2 class="mobile-panel-title">Profile</h2>
-        <span id="mobile-profile-status" class="badge-pill ${state.socketConnected ? 'is-sage' : ''}">
-          ${state.socketConnected ? 'Connected' : 'Offline'}
-        </span>
       </header>
       <div class="mobile-panel-scroll">
         <form class="mobile-card" id="mobile-profile-form">
@@ -2527,7 +2506,6 @@ function updateMobileTabViews() {
 
         <div class="mobile-card">
           <h3 class="card-title-sm">Appearance</h3>
-          <p class="card-sub-sm">Switch between Botanical Stone Light and Pine Dark themes.</p>
           <button type="button" class="btn btn-secondary btn-block-start" style="min-height:44px;" data-theme-toggle data-theme-label>
             ${icon('moon')}
             <span>Dark mode</span>
@@ -2536,15 +2514,13 @@ function updateMobileTabViews() {
 
         <div class="mobile-card">
           <h3 class="card-title-sm">Saved Messages</h3>
-          <p class="card-sub-sm">View messages you bookmarked across conversations.</p>
           <button type="button" class="btn btn-secondary" id="mobile-saved-msgs-btn" style="min-height:44px;">
             ${icon('bookmark')} Open Saved Messages
           </button>
         </div>
 
         <div class="mobile-card">
-          <h3 class="card-title-sm">Account Session</h3>
-          <p class="card-sub-sm">Signed in securely with JWT authentication.</p>
+          <h3 class="card-title-sm">Account</h3>
           <button type="button" class="btn btn-danger-soft" id="mobile-logout-btn" style="min-height:44px;">
             ${icon('logOut')} Sign Out
           </button>
@@ -2608,9 +2584,6 @@ function renderWorkspace() {
             <h1 class="brand-title">Candy Chat</h1>
           </div>
           <div class="header-actions">
-            <span id="socket-status-pill" class="badge-pill ${state.socketConnected ? 'is-sage' : ''}">
-              ${state.socketConnected ? '<span class="inline-status-dot"></span><span>Live</span>' : '<span>Syncing</span>'}
-            </span>
             <button type="button" class="icon-btn theme-toggle-btn" id="theme-toggle-btn" data-theme-toggle title="Toggle dark/light theme" aria-label="Toggle color theme">
               ${icon('moon')}
             </button>

@@ -143,7 +143,7 @@ export async function openSummaryModal(chatId, chatName) {
       <div class="stack-md" id="ai-summary-body">
         <div class="ai-loading-row">
           <div class="spinner spinner-sm"></div>
-          <span>Analyzing conversation messages with Gemini AI...</span>
+          <span>Summarizing conversation...</span>
         </div>
         <div class="skeleton sk-card-md"></div>
         <div class="skeleton sk-line-md"></div>
@@ -187,12 +187,7 @@ export async function openSummaryModal(chatId, chatName) {
 
       bodyEl.innerHTML = `
         ${metaNote ? `
-          <div class="summary-meta-wrap">
-            <span class="badge-pill ${isPartial ? 'is-coral' : 'is-sage'}">
-              ${icon(isPartial ? 'info' : 'checkCircle')}
-              <span>${escapeHtml(metaNote)}</span>
-            </span>
-          </div>
+          <p class="card-sub-sm">${escapeHtml(metaNote)}</p>
         ` : ''}
 
         <div class="summary-section">
@@ -296,7 +291,6 @@ export function renderSmartReplyBarMarkup(chatId) {
         <div class="smart-reply-title">
           ${icon('sparkles')}
           <span>Smart Replies</span>
-          ${data.noReplyNeeded ? '<span class="badge-pill is-sage">Optional reply</span>' : ''}
         </div>
         <div class="smart-reply-actions">
           <button type="button" class="icon-btn smart-close-btn" data-smart-refresh title="Refresh suggestions" aria-label="Refresh smart replies">${icon('refresh')}</button>
@@ -318,33 +312,15 @@ export function renderSmartReplyBarMarkup(chatId) {
 
 export function renderMobileAiAssistantView(container, { onOpenConversationSummary }) {
   const contacts = getAllContacts();
-  const statusConfigured = state.aiStatus?.configured;
-  const modelName = state.aiStatus?.model || 'Gemini AI';
 
   container.innerHTML = `
     <header class="mobile-panel-header">
       <h2 class="mobile-panel-title">AI Assistant</h2>
-      <span class="badge-pill ${statusConfigured === false ? '' : 'is-coral'}">
-        ${icon('sparkles')}
-        <span>${statusConfigured === false ? 'API Key Needed' : escapeHtml(modelName)}</span>
-      </span>
     </header>
     <div class="mobile-panel-scroll">
       <div class="mobile-card">
-        <div class="row-center">
-          <div class="empty-state-icon ai-hub-icon">
-            ${icon('sparkles')}
-          </div>
-          <div>
-            <h3 class="card-title-sm">Gemini AI in Candy Chat</h3>
-            <p class="card-sub-sm">Translate messages, summarize chats, and craft contextual replies.</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="mobile-card">
         <h3 class="card-title-sm">Summarize a Conversation</h3>
-        <p class="card-sub-sm">Select any conversation below to generate an instant structured overview, decisions, and next steps.</p>
+        <p class="card-sub-sm">Select any conversation below to view key points and next steps.</p>
         <div class="stack-sm">
           ${contacts.map((contact) => {
             const roomId = getRoomIdForContact(contact);
@@ -354,7 +330,7 @@ export function renderMobileAiAssistantView(container, { onOpenConversationSumma
                   <div class="ai-conv-name text-truncate">${escapeHtml(contact.name)}</div>
                   <div class="ai-conv-role">${escapeHtml(contact.role || 'Friend')}</div>
                 </div>
-                <span class="badge-pill is-coral">${icon('sparkles')} Summarize</span>
+                <span style="color:var(--text-muted);display:inline-flex;flex-shrink:0;">${icon('arrowRight')}</span>
               </button>
             `;
           }).join('')}
@@ -364,8 +340,8 @@ export function renderMobileAiAssistantView(container, { onOpenConversationSumma
       <div class="mobile-card">
         <h3 class="card-title-sm">Quick Tips</h3>
         <ul class="summary-list">
-          <li>Tap the actions button on any message bubble to translate it into 12+ languages while keeping the original intact.</li>
-          <li>Tap the sparkles icon inside the composer bar for Friendly, Professional, and Casual smart reply options.</li>
+          <li>Open actions on any message bubble to translate it into another language.</li>
+          <li>Use the sparkles button in the message bar for quick reply suggestions.</li>
         </ul>
       </div>
     </div>
