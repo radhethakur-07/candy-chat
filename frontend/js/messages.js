@@ -363,7 +363,7 @@ export function renderMessageStream(container, {
   if (!messages || messages.length === 0) {
     container.innerHTML = `
       <div class="empty-state message-empty-center">
-        <div class="empty-state-icon">${icon('messageSquare')}</div>
+        <div class="empty-state-icon"><img src="./assets/message.png" alt="" class="empty-state-png-icon" aria-hidden="true" /></div>
         <h3 class="empty-state-title">No messages yet</h3>
         <p class="empty-state-desc">
           Start the conversation with ${escapeHtml(selectedChat?.name || 'this contact')}. Send a note, share an emoji, or attach a file.

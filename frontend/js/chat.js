@@ -37,9 +37,9 @@ function renderAvatar(name, avatarUrl, { sizeClass = '', showStatus = false, isO
   const initial = (name || 'A').trim().charAt(0).toUpperCase() || 'A';
   const extraClass = isGlobal ? 'avatar-global' : isGroup ? 'avatar-group' : '';
   const inner = isGlobal && !avatarUrl
-    ? icon('globe')
+    ? `<img src="./assets/global-group.png" alt="${escapeHtml(name)}" class="avatar-img avatar-img-contain" />`
     : isGroup && !avatarUrl
-      ? icon('users')
+      ? `<img src="./assets/user-group.png" alt="${escapeHtml(name)}" class="avatar-img avatar-img-contain" />`
       : avatarUrl
         ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(name)}" class="avatar-img" />`
         : escapeHtml(initial);
@@ -2390,7 +2390,7 @@ function updateMobileTabViews() {
           <h3 style="font-size:14.5px;font-weight:600;">Add Friend by Email</h3>
           <form class="add-friend-form" id="mobile-add-friend-form">
             <input type="email" required id="mobile-add-friend-input" class="text-input add-friend-input" placeholder="friend@example.com" />
-            <button type="submit" class="btn btn-primary add-friend-btn">${icon('userPlus')} Add</button>
+            <button type="submit" class="btn btn-primary add-friend-btn">${renderPngIcon('add-friend.png', '', 'add-friend-png-icon')} Add</button>
           </form>
         </div>
 
@@ -2631,7 +2631,7 @@ function renderWorkspace() {
               placeholder="Add friend by email..."
             />
             <button type="submit" class="btn btn-primary add-friend-btn" title="Send friend request" aria-label="Send friend request">
-              ${icon('userPlus')}
+              ${renderPngIcon('add-friend.png', '', 'add-friend-png-icon')}
             </button>
           </form>
         </div>

@@ -446,6 +446,20 @@ img {
   border-radius: calc(var(--radius-md) - 1px);
 }
 
+.avatar-img-contain {
+  object-fit: contain;
+  padding: 2px;
+}
+
+.add-friend-png-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
 .avatar-sm {
   width: 30px;
   height: 30px;
@@ -797,6 +811,15 @@ img {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.empty-state-png-icon {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
 }
 
 .empty-state-title {
