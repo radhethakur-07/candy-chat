@@ -17,11 +17,11 @@
   min-height: var(--vvh);
 }
 
-/* Left Bento Brand Showcase Pane */
+/* Left Visual Showcase Pane */
 .auth-editorial {
   background: var(--bg-main);
   border-right: 1px solid var(--border);
-  padding: clamp(24px, 3.6vw, 48px);
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -29,14 +29,14 @@
   overflow: hidden;
 }
 
-.auth-editorial::before {
-  content: '';
+.auth-visual-img {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
-  background-size: 20px 20px;
-  opacity: 0.42;
-  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
 }
 
 .auth-editorial-inner {

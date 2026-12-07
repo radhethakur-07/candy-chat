@@ -138,51 +138,12 @@ export function renderAuthView(root, onAuthenticated) {
     <main class="auth-page">
       <div class="auth-split">
         <aside class="auth-editorial" aria-hidden="true">
-          <div class="auth-editorial-inner">
-            <div class="auth-bento-tile auth-bento-hero">
-              <div class="auth-editorial-top">
-                <div class="auth-ed-brand">
-                  <img src="./assets/logo_.png" alt="Candy Chat" width="30" height="30" decoding="sync" class="auth-ed-logo" />
-                  <span>Candy Chat</span>
-                </div>
-              </div>
-
-              <div class="auth-ed-copy">
-                <h2 class="auth-ed-title">Talk <span class="font-editorial">naturally</span> across languages.</h2>
-                <p class="auth-ed-desc">
-                  Direct messages and private groups with inline translation, conversation summaries, and quick smart replies.
-                </p>
-              </div>
-            </div>
-
-            <div class="auth-ed-preview">
-              <div class="auth-ed-msg is-in">
-                <div class="auth-ed-author">Hariom • Design</div>
-                <div class="auth-ed-bubble">On se retrouve à 15h pour finaliser le prototype ?</div>
-                <div class="auth-ed-translation">
-                  <span>${icon('languages')} French → English</span>
-                  <p>Shall we meet at 3 PM to finalize the prototype?</p>
-                </div>
-              </div>
-              <div class="auth-ed-msg is-out">
-                <div class="auth-ed-bubble">Works for me — sending the deck notes now.</div>
-                <div class="auth-ed-meta">Delivered • 14:42</div>
-              </div>
-            </div>
-
-            <div class="auth-bento-mini-grid">
-              <div class="auth-bento-mini">
-                <span class="auth-mini-icon">${icon('messageSquare')}</span>
-                <strong>Instant Messaging</strong>
-                <span>Online status, typing indicators, and read receipts.</span>
-              </div>
-              <div class="auth-bento-mini">
-                <span class="auth-mini-icon">${icon('shieldCheck')}</span>
-                <strong>Verified Accounts</strong>
-                <span>Email verification with private group member controls.</span>
-              </div>
-            </div>
-          </div>
+          <img
+            src="./assets/login-page.png"
+            alt=""
+            class="auth-visual-img"
+            decoding="sync"
+          />
         </aside>
 
         <section class="auth-form-pane">
