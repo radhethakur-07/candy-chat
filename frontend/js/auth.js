@@ -123,7 +123,13 @@ function setInlineFeedback(root, message = '', type = 'error') {
   `;
 }
 
+function renderAuthIcon(fileName, extraClass = '') {
+  const cls = extraClass ? `auth-field-icon ${extraClass}` : 'auth-field-icon';
+  return `<img src="./assets/${fileName}" alt="" class="${cls}" decoding="sync" aria-hidden="true" />`;
+}
+
 export function renderAuthView(root, onAuthenticated) {
+  showPassword = false;
   const mode = state.authMode;
   const isVerify = mode === 'verify';
   const isSignup = mode === 'signup';
@@ -151,7 +157,7 @@ export function renderAuthView(root, onAuthenticated) {
 
             <div class="auth-ed-preview">
               <div class="auth-ed-msg is-in">
-                <div class="auth-ed-author">Maya • Design</div>
+                <div class="auth-ed-author">Hariom • Design</div>
                 <div class="auth-ed-bubble">On se retrouve à 15h pour finaliser le prototype ?</div>
                 <div class="auth-ed-translation">
                   <span>${icon('languages')} French → English</span>
@@ -282,7 +288,7 @@ export function renderAuthView(root, onAuthenticated) {
                     <div class="field-group">
                       <label class="field-label" for="auth-name-input">Display Name</label>
                       <div class="input-wrap">
-                        <span class="input-icon">${icon('user')}</span>
+                        <span class="input-icon">${renderAuthIcon('username.png')}</span>
                         <input
                           id="auth-name-input"
                           type="text"
@@ -297,7 +303,7 @@ export function renderAuthView(root, onAuthenticated) {
                   <div class="field-group">
                     <label class="field-label" for="auth-email-input">Email Address</label>
                     <div class="input-wrap">
-                      <span class="input-icon">${icon('mail')}</span>
+                      <span class="input-icon">${renderAuthIcon('email.png')}</span>
                       <input
                         id="auth-email-input"
                         type="email"
@@ -313,7 +319,7 @@ export function renderAuthView(root, onAuthenticated) {
                   <div class="field-group">
                     <label class="field-label" for="auth-password-input">Password</label>
                     <div class="input-wrap">
-                      <span class="input-icon">${icon('lock')}</span>
+                      <span class="input-icon">${renderAuthIcon('password.png')}</span>
                       <input
                         id="auth-password-input"
                         type="${showPassword ? 'text' : 'password'}"
@@ -329,7 +335,7 @@ export function renderAuthView(root, onAuthenticated) {
                         id="toggle-password-btn"
                         aria-label="${showPassword ? 'Hide password' : 'Show password'}"
                       >
-                        ${icon(showPassword ? 'eyeOff' : 'eye')}
+                        ${renderAuthIcon(showPassword ? 'view.png' : 'hide.png', 'is-mono')}
                       </button>
                     </div>
                   </div>
@@ -381,7 +387,13 @@ export function renderAuthView(root, onAuthenticated) {
     const pwInput = root.querySelector('#auth-password-input');
     if (pwInput) {
       pwInput.type = showPassword ? 'text' : 'password';
-      togglePwBtn.innerHTML = icon(showPassword ? 'eyeOff' : 'eye');
+      const toggleFile = showPassword ? 'view.png' : 'hide.png';
+      const toggleImg = togglePwBtn.querySelector('img');
+      if (toggleImg) {
+        toggleImg.src = `./assets/${toggleFile}`;
+      } else {
+        togglePwBtn.innerHTML = renderAuthIcon(toggleFile, 'is-mono');
+      }
       togglePwBtn.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
     }
   });

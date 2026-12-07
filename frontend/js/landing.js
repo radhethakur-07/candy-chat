@@ -131,7 +131,7 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
                     <div class="showcase-conv-item">
                       <div class="avatar avatar-sm">M<span class="status-dot is-online"></span></div>
                       <div class="showcase-conv-meta">
-                        <div class="showcase-conv-name">Maya Lin</div>
+                        <div class="showcase-conv-name">Hariom Lin</div>
                         <div class="showcase-conv-sub">Can review the slides?</div>
                       </div>
                       <span class="badge-count">2</span>

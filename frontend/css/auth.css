@@ -472,3 +472,16 @@
     letter-spacing: 0.25em;
   }
 }
+
+.auth-field-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+[data-theme="dark"] .auth-field-icon.is-mono {
+  filter: invert(0.9);
+}
