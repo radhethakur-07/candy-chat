@@ -62,7 +62,11 @@ export const state = {
 
   // UI & Mobile Navigation
   theme: localStorage.getItem(STORAGE_KEYS.THEME) === 'dark' ? 'dark' : 'light',
-  mobileTab: 'chats', // 'chats' | 'contacts' | 'ai' | 'profile'
+  mobileTab: 'chats', // 'chats' | 'contacts' | 'temp' | 'ai' | 'profile'
+  workspaceView: 'chats', // 'chats' | 'temporary'
+  temporaryRooms: [], // active TemporaryRoom metadata for dashboard
+  tempInviteTokensByRoom: {}, // roomId -> raw invite token cached locally for creator sharing
+  tempLoading: false,
   mobileChatOpen: false,
   socketConnected: false,
   openHeaderMenu: false,

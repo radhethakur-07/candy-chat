@@ -12,7 +12,7 @@ const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 async function resolveUserFromToken(token) {
     if (!token || typeof token !== 'string') return null;
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    if (!decoded || !decoded.id) return null;
+    if (!decoded || decoded.kind === 'temporary_room_session' || !decoded.id) return null;
 
     const user = await User.findById(decoded.id).select('_id email name avatar isVerified friends');
     if (!user || !user.isVerified) return null;

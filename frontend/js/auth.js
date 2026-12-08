@@ -97,6 +97,10 @@ export function logoutUser(silent = false) {
     searchLoading: false,
     highlightedMsgId: null,
     openReactionPickerMsgId: null,
+    workspaceView: 'chats',
+    temporaryRooms: [],
+    tempInviteTokensByRoom: {},
+    tempLoading: false,
     mobileChatOpen: false,
     mobileTab: 'chats',
     socketConnected: false

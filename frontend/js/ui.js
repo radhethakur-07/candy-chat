@@ -64,6 +64,12 @@ export function showToast(message, type = 'info', duration = 4000) {
   const container = document.getElementById('toast-container');
   if (!container) return;
 
+  const text = String(message ?? '');
+  const hasVisibleDuplicate = Array.from(container.children).some(
+    (el) => el.querySelector('.toast-body')?.textContent === text
+  );
+  if (hasVisibleDuplicate) return;
+
   const toastEl = document.createElement('div');
   const validType = ['success', 'error', 'info'].includes(type) ? type : 'info';
   const iconName = validType === 'success' ? 'checkCircle' : validType === 'error' ? 'alertCircle' : 'info';

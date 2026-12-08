@@ -3,10 +3,12 @@ import { setUnauthorizedHandler } from './api.js';
 import { restoreSession, logoutUser, renderAuthView } from './auth.js';
 import { mountChatWorkspace, unmountChatWorkspace } from './chat.js';
 import { renderLandingView } from './landing.js';
+import { mountTemporaryRoomView, unmountTemporaryRoomView } from './temporary-chat.js';
 import { showToast, initTheme, toggleTheme, syncThemeToggleButtons } from './ui.js';
 
 const appRoot = document.getElementById('app');
-let mountedView = null; // 'landing' | 'auth' | 'chat'
+let mountedView = null; // 'landing' | 'auth' | 'chat' | 'temp'
+let mountedTempKey = '';
 
 function syncVisualViewportHeight() {
   const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
@@ -20,6 +22,23 @@ function setupViewportListener() {
   window.visualViewport?.addEventListener('scroll', syncVisualViewportHeight);
 }
 
+function getTemporaryRouteParams() {
+  const hash = window.location.hash || '';
+  const hashTokenMatch = hash.match(/^#\/temp\/([^/?#]+)/);
+  if (hashTokenMatch) {
+    return { token: decodeURIComponent(hashTokenMatch[1]), roomId: '' };
+  }
+  const hashRoomMatch = hash.match(/^#\/temp-room\/([^/?#]+)/);
+  if (hashRoomMatch) {
+    return { token: '', roomId: decodeURIComponent(hashRoomMatch[1]) };
+  }
+  const pathMatch = (window.location.pathname || '').match(/^\/temp\/([^/?#]+)$/);
+  if (pathMatch) {
+    return { token: decodeURIComponent(pathMatch[1]), roomId: '' };
+  }
+  return null;
+}
+
 function getAuthRouteFromHash() {
   const hash = window.location.hash || '';
   if (hash === '#/signup') return 'signup';
@@ -31,6 +50,46 @@ function getAuthRouteFromHash() {
 function renderActiveView() {
   if (!appRoot) return;
   const hash = window.location.hash || '';
+  const tempRoute = getTemporaryRouteParams();
+
+  if (tempRoute) {
+    const tempKey = `${tempRoute.token}|${tempRoute.roomId}|${state.isAuthenticated ? state.myId : 'guest'}`;
+    if (mountedView === 'temp' && mountedTempKey === tempKey) return;
+    mountedView = 'temp';
+    mountedTempKey = tempKey;
+    unmountChatWorkspace();
+    mountTemporaryRoomView(appRoot, {
+      token: tempRoute.token,
+      roomId: tempRoute.roomId,
+      onExitToWorkspace: () => {
+        mountedView = null;
+        mountedTempKey = '';
+        state.workspaceView = 'temporary';
+        state.selectedChat = null;
+        if (window.innerWidth < 768) {
+          state.mobileTab = 'temp';
+          state.mobileChatOpen = false;
+        }
+        navigateHash('#/chat');
+        renderActiveView();
+      },
+      onExitHome: () => {
+        mountedView = null;
+        mountedTempKey = '';
+        if (window.location.pathname.startsWith('/temp/')) {
+          window.history.replaceState(null, '', '/#/');
+        } else {
+          navigateHash('#/');
+        }
+        renderActiveView();
+      }
+    });
+    syncThemeToggleButtons();
+    return;
+  }
+
+  mountedTempKey = '';
+  unmountTemporaryRoomView();
 
   if (state.isAuthenticated) {
     if (hash === '#/home') {
@@ -63,6 +122,8 @@ function renderActiveView() {
     mountChatWorkspace(appRoot, {
       onLogout: () => {
         mountedView = null;
+        mountedTempKey = '';
+        unmountTemporaryRoomView();
         unmountChatWorkspace();
         logoutUser(false);
         renderActiveView();

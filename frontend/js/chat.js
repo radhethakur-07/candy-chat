@@ -7,8 +7,15 @@ import {
   getAllContacts,
   getRoomIdForContact,
   getCurrentRoomId,
-  isContactOnline
+  isContactOnline,
+  navigateHash
 } from './state.js';
+import {
+  renderTemporaryDashboard,
+  fetchActiveTemporaryRooms,
+  buildTempInviteUrl,
+  getStoredInviteToken
+} from './temporary-chat.js';
 import { icon } from './icons.js';
 import { escapeHtml, showToast, openModal, closeModal, showConfirm, syncThemeToggleButtons } from './ui.js';
 import { renderEmojiPicker } from './emoji-picker.js';
@@ -382,6 +389,31 @@ function connectSocket() {
     updateSidebarList();
     updateMobileTabViews();
   });
+
+  socket.on('temporary_room_status_updated', (payload) => {
+    const updatedRoom = payload?.room;
+    if (!updatedRoom?.roomId) return;
+    const exists = (state.temporaryRooms || []).some((entry) => entry.room?.roomId === updatedRoom.roomId);
+    if (!exists) return;
+    state.temporaryRooms = state.temporaryRooms.map((entry) =>
+      entry.room?.roomId === updatedRoom.roomId
+        ? { ...entry, room: { ...entry.room, ...updatedRoom } }
+        : entry
+    );
+    updateSidebarTempButton();
+    refreshVisibleTemporaryDashboards();
+  });
+
+  const handleTemporaryRoomGone = (payload) => {
+    const endedRoomId = payload?.roomId;
+    if (!endedRoomId) return;
+    state.temporaryRooms = (state.temporaryRooms || []).filter((entry) => entry.room?.roomId !== endedRoomId);
+    updateSidebarTempButton();
+    refreshVisibleTemporaryDashboards();
+  };
+
+  socket.on('temporary_room_ended', handleTemporaryRoomGone);
+  socket.on('temporary_room_expired', handleTemporaryRoomGone);
 }
 
 function compressProfileImage(file) {
@@ -931,10 +963,73 @@ function openGroupInfoModal(groupContact) {
   });
 }
 
+function openTemporaryRoomTarget({ roomId, inviteToken } = {}) {
+  const token = inviteToken || getStoredInviteToken(roomId);
+  if (token) {
+    navigateHash(`#/temp/${encodeURIComponent(token)}`);
+    return;
+  }
+  if (roomId) {
+    navigateHash(`#/temp-room/${encodeURIComponent(roomId)}`);
+  }
+}
+
+function updateSidebarTempButton() {
+  const btn = rootEl?.querySelector('#open-temp-dashboard-btn');
+  if (!btn) return;
+  const activeCount = (state.temporaryRooms || []).length;
+  btn.classList.toggle('is-active', !state.selectedChat && state.workspaceView === 'temporary');
+  const countEl = btn.querySelector('.sidebar-temp-count');
+  if (countEl) {
+    countEl.textContent = `${activeCount} Active`;
+    countEl.style.display = activeCount > 0 ? 'inline-flex' : 'none';
+  }
+}
+
+function renderTemporaryDashboardInto(container) {
+  if (!container) return;
+  renderTemporaryDashboard(container, {
+    onOpenRoom: openTemporaryRoomTarget,
+    onStateChanged: () => {
+      updateSidebarTempButton();
+      refreshVisibleTemporaryDashboards();
+    }
+  });
+}
+
+function refreshVisibleTemporaryDashboards() {
+  if (!rootEl) return;
+  if (!state.selectedChat && state.workspaceView === 'temporary') {
+    const stage = rootEl.querySelector('#chat-stage');
+    if (stage) renderTemporaryDashboardInto(stage);
+  }
+  if (state.mobileTab === 'temp') {
+    const mobileTemp = rootEl.querySelector('#mobile-temp-view');
+    if (mobileTemp) renderTemporaryDashboardInto(mobileTemp);
+  }
+}
+
+function openTemporaryDashboard() {
+  stopVoiceInput();
+  state.selectedChat = null;
+  state.workspaceView = 'temporary';
+  state.mobileChatOpen = false;
+  if (window.innerWidth < 768) {
+    state.mobileTab = 'temp';
+    renderWorkspace();
+    return;
+  }
+  updateShellClasses();
+  updateSidebarList();
+  updateSidebarTempButton();
+  updateChatViewOnly();
+}
+
 function selectConversation(contact) {
   if (!contact) return;
   stopVoiceInput();
   const roomId = getRoomIdForContact(contact);
+  state.workspaceView = 'chats';
   state.selectedChat = contact;
   state.openMessageMenuId = null;
   state.openReactionPickerMsgId = null;
@@ -952,6 +1047,7 @@ function selectConversation(contact) {
   }
   updateShellClasses();
   updateSidebarList();
+  updateSidebarTempButton();
   updateChatViewOnly();
   if (roomId) {
     fetchRoomHistory(roomId);
@@ -2187,6 +2283,10 @@ function updateChatViewOnly() {
   if (!stage) return;
 
   if (!state.selectedChat) {
+    if (state.workspaceView === 'temporary') {
+      renderTemporaryDashboardInto(stage);
+      return;
+    }
     const friendsCount = (state.friends || []).length;
     const groupsCount = (state.groups || []).length;
     stage.innerHTML = `
@@ -2205,7 +2305,7 @@ function updateChatViewOnly() {
                   Welcome back, <span class="font-editorial">${escapeHtml(state.myName)}</span>
                 </h2>
                 <p class="stage-welcome-desc">
-                  Pick any conversation on the left, organize a private group chat with friends, or drop into the public Global Group.
+                  Pick any conversation on the left, organize a private group chat with friends, spin up a self-destructing temporary room, or drop into the public Global Group.
                 </p>
                 <div class="stage-welcome-features">
                   <span class="badge-pill is-mint">${icon('users')} ${friendsCount} ${friendsCount === 1 ? 'Friend' : 'Friends'}</span>
@@ -2242,6 +2342,17 @@ function updateChatViewOnly() {
               <div class="stage-tile-desc">Join the public Candy Chat community channel.</div>
             </div>
           </button>
+
+          <button type="button" class="stage-action-tile is-lavender-card" id="welcome-open-temp">
+            <div class="stage-tile-hero">
+              <span class="stage-tile-icon">${icon('clock')}</span>
+              <span class="stage-tile-arrow" aria-hidden="true">${icon('arrowRight')}</span>
+            </div>
+            <div class="stage-tile-body">
+              <div class="stage-tile-title">Temporary Chat</div>
+              <div class="stage-tile-desc">Private 2-person ephemeral room deleted permanently after closing.</div>
+            </div>
+          </button>
         </div>
       </div>
     `;
@@ -2250,6 +2361,7 @@ function updateChatViewOnly() {
       const globalContact = getAllContacts()[0];
       if (globalContact) selectConversation(globalContact);
     });
+    stage.querySelector('#welcome-open-temp')?.addEventListener('click', openTemporaryDashboard);
     return;
   }
 
@@ -2373,6 +2485,7 @@ function updateChatViewOnly() {
 
 function updateMobileTabViews() {
   const contactsView = rootEl?.querySelector('#mobile-contacts-view');
+  const tempView = rootEl?.querySelector('#mobile-temp-view');
   const aiView = rootEl?.querySelector('#mobile-ai-view');
   const profileView = rootEl?.querySelector('#mobile-profile-view');
 
@@ -2468,6 +2581,10 @@ function updateMobileTabViews() {
         }
       });
     });
+  }
+
+  if (tempView) {
+    renderTemporaryDashboardInto(tempView);
   }
 
   if (aiView) {
@@ -2634,6 +2751,18 @@ function renderWorkspace() {
               ${renderPngIcon('add-friend.png', '', 'add-friend-png-icon')}
             </button>
           </form>
+          <button
+            type="button"
+            class="sidebar-temp-btn ${!state.selectedChat && state.workspaceView === 'temporary' ? 'is-active' : ''}"
+            id="open-temp-dashboard-btn"
+            title="Create or manage private temporary chatrooms"
+          >
+            <span class="sidebar-temp-btn-left">
+              ${icon('clock')}
+              <span>Temporary Chat</span>
+            </span>
+            <span class="sidebar-temp-count" style="${(state.temporaryRooms || []).length > 0 ? '' : 'display:none;'}">${(state.temporaryRooms || []).length} Active</span>
+          </button>
         </div>
 
         <div class="sidebar-section-label">
@@ -2664,6 +2793,7 @@ function renderWorkspace() {
 
       <!-- Mobile Tab Panels -->
       <section class="mobile-panel-view" id="mobile-contacts-view" ${state.mobileTab === 'contacts' ? '' : 'style="display:none;"'}></section>
+      <section class="mobile-panel-view" id="mobile-temp-view" ${state.mobileTab === 'temp' ? '' : 'style="display:none;"'}></section>
       <section class="mobile-panel-view" id="mobile-ai-view" ${state.mobileTab === 'ai' ? '' : 'style="display:none;"'}></section>
       <section class="mobile-panel-view" id="mobile-profile-view" ${state.mobileTab === 'profile' ? '' : 'style="display:none;"'}></section>
 
@@ -2682,6 +2812,13 @@ function renderWorkspace() {
             ${reqCount > 0 ? `<span class="mobile-nav-badge">${reqCount}</span>` : ''}
           </span>
           <span>Contacts</span>
+        </button>
+        <button type="button" class="mobile-nav-btn ${state.mobileTab === 'temp' ? 'is-active' : ''}" data-mobile-nav="temp">
+          <span class="mobile-nav-pill">
+            ${icon('clock')}
+            ${(state.temporaryRooms || []).length > 0 ? `<span class="mobile-nav-badge">${(state.temporaryRooms || []).length}</span>` : ''}
+          </span>
+          <span>Temporary</span>
         </button>
         <button type="button" class="mobile-nav-btn ${state.mobileTab === 'ai' ? 'is-active' : ''}" data-mobile-nav="ai">
           <span class="mobile-nav-pill">${renderPngIcon('ai.png', 'is-mono', 'mobile-nav-icon')}</span>
@@ -2704,6 +2841,7 @@ function renderWorkspace() {
   rootEl.querySelector('#open-saved-btn')?.addEventListener('click', openSavedMessagesModal);
   rootEl.querySelector('#open-notifications-btn')?.addEventListener('click', openNotificationsModal);
   rootEl.querySelector('#open-create-group-btn')?.addEventListener('click', openCreateGroupModal);
+  rootEl.querySelector('#open-temp-dashboard-btn')?.addEventListener('click', openTemporaryDashboard);
   rootEl.querySelector('#open-profile-modal-btn')?.addEventListener('click', openProfileModal);
   rootEl.querySelector('#desktop-logout-btn')?.addEventListener('click', () => onLogoutCallback?.());
 
@@ -2761,7 +2899,7 @@ export async function mountChatWorkspace(root, { onLogout }) {
 
   renderWorkspace();
   connectSocket();
-  await Promise.all([fetchUserProfile(), fetchUserGroups(), fetchAiAvailability()]);
+  await Promise.all([fetchUserProfile(), fetchUserGroups(), fetchAiAvailability(), fetchActiveTemporaryRooms()]);
   renderWorkspace();
 }
 

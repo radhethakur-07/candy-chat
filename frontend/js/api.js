@@ -17,7 +17,14 @@ export function setUnauthorizedHandler(fn) {
 }
 
 async function request(path, options = {}) {
-  const { method = 'GET', body = null, auth = true, timeoutMs = 60000 } = options;
+  const {
+    method = 'GET',
+    body = null,
+    auth = true,
+    tempSession = '',
+    ignoreUnauthorized = false,
+    timeoutMs = 60000
+  } = options;
   const url = `${getBackendUrl()}${path}`;
   const headers = { Accept: 'application/json' };
 
@@ -26,6 +33,9 @@ async function request(path, options = {}) {
   }
   if (auth && state.token) {
     headers.Authorization = `Bearer ${state.token}`;
+  }
+  if (tempSession) {
+    headers['x-temp-session'] = tempSession;
   }
 
   const controller = new AbortController();
@@ -49,7 +59,7 @@ async function request(path, options = {}) {
 
     if (!response.ok) {
       const msg = data?.message || data?.error || `Request failed (${response.status})`;
-      if (response.status === 401 && auth && typeof unauthorizedHandler === 'function') {
+      if (response.status === 401 && auth && !ignoreUnauthorized && typeof unauthorizedHandler === 'function') {
         unauthorizedHandler(msg);
       }
       throw new ApiError(msg, response.status, data);
@@ -160,5 +170,51 @@ export const aiApi = {
       body: { chatId },
       auth: true,
       timeoutMs: 45000
+    })
+};
+
+export const temporaryRoomsApi = {
+  create: ({ lifetimeMinutes = 60 } = {}) =>
+    request('/api/temporary-rooms', {
+      method: 'POST',
+      body: { lifetimeMinutes },
+      auth: true
+    }),
+  listActive: () =>
+    request('/api/temporary-rooms/active/me', {
+      method: 'GET',
+      auth: true
+    }),
+  resume: (roomId) =>
+    request(`/api/temporary-rooms/room/${encodeURIComponent(roomId)}/resume`, {
+      method: 'POST',
+      auth: true
+    }),
+  getRoomMessages: (roomId, tempSession = '') =>
+    request(`/api/temporary-rooms/room/${encodeURIComponent(roomId)}/messages`, {
+      method: 'GET',
+      auth: Boolean(state.token),
+      tempSession,
+      ignoreUnauthorized: true
+    }),
+  validateInvite: (token, tempSession = '') =>
+    request(`/api/temporary-rooms/${encodeURIComponent(token)}`, {
+      method: 'GET',
+      auth: Boolean(state.token),
+      tempSession,
+      ignoreUnauthorized: true
+    }),
+  join: (token, { displayName = '', sessionToken = '' } = {}) =>
+    request(`/api/temporary-rooms/${encodeURIComponent(token)}/join`, {
+      method: 'POST',
+      body: { displayName, sessionToken },
+      auth: Boolean(state.token),
+      tempSession: sessionToken,
+      ignoreUnauthorized: true
+    }),
+  end: (roomId) =>
+    request(`/api/temporary-rooms/${encodeURIComponent(roomId)}/end`, {
+      method: 'POST',
+      auth: true
     })
 };

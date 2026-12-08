@@ -23,13 +23,20 @@ const userRoutes = require('./routes/userRoutes');
 const groupRoutes = require('./routes/groupRoutes');
 const messageRoutes = require('./routes/messageRoutes');
 const aiRoutes = require('./routes/aiRoutes');
+const temporaryRoomRoutes = require('./routes/temporaryRoomRoutes');
 const {
     resolveUserFromToken,
     canAccessChat
 } = require('./middleware/authMiddleware');
+const {
+    verifyActiveRoomSession,
+    startTemporaryRoomSweep
+} = require('./services/temporaryRoom.service');
+const { registerTemporaryRoomHandlers } = require('./services/temporaryRoomSocket');
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 // --- 1. Socket.io Setup ---
@@ -73,6 +80,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/groups', groupRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/temporary-rooms', temporaryRoomRoutes);
 
 // --- 4b. Debug: Test Brevo Email (preserved) ---
 app.get('/api/test-email', async (req, res) => {
@@ -132,15 +140,35 @@ app.set('getOnlineUserIds', getOnlineUserIds);
 
 io.use(async (socket, next) => {
     try {
-        const token =
+        const permToken =
             socket.handshake.auth?.token ||
             (socket.handshake.headers?.authorization || '').replace(/^Bearer\s+/i, '');
-        const user = await resolveUserFromToken(token);
-        if (!user) {
-            return next(new Error('Unauthorized socket connection'));
+        if (permToken) {
+            const user = await resolveUserFromToken(permToken);
+            if (!user) {
+                return next(new Error('Unauthorized socket connection'));
+            }
+            socket.user = user;
+            socket.isTempGuest = false;
+            return next();
         }
-        socket.user = user;
-        return next();
+
+        const tempToken =
+            (typeof socket.handshake.auth?.tempToken === 'string' && socket.handshake.auth.tempToken.trim()) ||
+            (typeof socket.handshake.headers?.['x-temp-session'] === 'string' && socket.handshake.headers['x-temp-session'].trim()) ||
+            '';
+        if (tempToken) {
+            const verified = await verifyActiveRoomSession(tempToken, null, io);
+            if (!verified) {
+                return next(new Error('Unauthorized temporary session'));
+            }
+            socket.user = null;
+            socket.tempSession = verified;
+            socket.isTempGuest = true;
+            return next();
+        }
+
+        return next(new Error('Unauthorized socket connection'));
     } catch {
         return next(new Error('Unauthorized socket connection'));
     }
@@ -183,6 +211,13 @@ async function emitToChatParticipants(chatId, eventName, payload, excludeSocket 
 app.set('emitToChatParticipants', emitToChatParticipants);
 
 io.on('connection', (socket) => {
+    registerTemporaryRoomHandlers(io, socket);
+
+    if (!socket.user) {
+        console.log('🔐 Guest Temp Socket Connected:', socket.id);
+        return;
+    }
+
     const userId = socket.user.id;
     console.log('🔥 A User Connected:', socket.id, socket.user.email);
 
@@ -461,7 +496,10 @@ if (!process.env.MONGO_URI) {
     console.error('❌ MONGO_URI is not set in backend/.env. Copy backend/.env.example to backend/.env and configure your MongoDB connection string.');
 } else {
     mongoose.connect(process.env.MONGO_URI)
-        .then(() => console.log('✅ MongoDB Connected Successfully'))
+        .then(() => {
+            console.log('✅ MongoDB Connected Successfully');
+            startTemporaryRoomSweep(io);
+        })
         .catch((err) => console.log('❌ MongoDB Connection Error:', err));
 }
 
