@@ -238,18 +238,20 @@
   color: var(--text-secondary);
 }
 
-/* Right Authentication Form Pane */
+/* Right Authentication Form Pane — Candy Pop Maximalism */
 .auth-form-pane {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px 20px 32px;
-  background: var(--surface-stage);
+  padding: 28px 22px 34px;
+  background-color: var(--bg-main);
+  background-image: radial-gradient(var(--border) 1.25px, transparent 1.25px);
+  background-size: 22px 22px;
 }
 
 .auth-shell {
   width: 100%;
-  max-width: 432px;
+  max-width: 440px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -263,15 +265,15 @@
 }
 
 .auth-back-btn {
-  padding-left: 8px;
+  padding-left: 10px;
 }
 
 .auth-card {
   background: var(--surface-main);
-  border: 1px solid var(--border);
+  border: 2px solid var(--border-ink);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-md);
-  padding: 28px 28px 26px;
+  box-shadow: var(--shadow-pop-lg);
+  padding: 30px 28px 26px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -286,14 +288,15 @@
 }
 
 .auth-logo-wrap {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: var(--brand-soft);
-  border: 1px solid var(--brand-border);
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  background: var(--c-butter, var(--brand-soft));
+  border: 2px solid var(--border-ink);
+  box-shadow: var(--shadow-pop-sm);
   display: grid;
   place-items: center;
-  margin-bottom: 2px;
+  margin-bottom: 4px;
 }
 
 .auth-logo {
@@ -304,9 +307,9 @@
 
 .auth-title {
   font-family: var(--font-heading);
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   color: var(--text-heading);
 }
 
@@ -320,21 +323,22 @@
 .auth-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 4px;
+  padding: 5px;
   background: var(--surface-secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  gap: 4px;
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-md);
+  gap: 6px;
 }
 
 .auth-tab {
-  min-height: 36px;
+  min-height: 38px;
   border-radius: var(--radius-xs);
+  border: 1.5px solid transparent;
   font-family: var(--font-heading);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 700;
   color: var(--text-secondary);
-  transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .auth-tab:hover {
@@ -342,9 +346,15 @@
 }
 
 .auth-tab.is-active {
-  background: var(--surface-main);
-  color: var(--text-heading);
+  background: var(--c-butter, var(--surface-main));
+  color: #171C24;
+  border-color: var(--border-ink);
   box-shadow: var(--shadow-xs);
+}
+
+[data-theme="dark"] .auth-tab.is-active {
+  background: var(--brand-accent);
+  color: #FFFFFF;
 }
 
 .auth-form {
@@ -357,13 +367,15 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-ink);
   background: var(--surface-secondary);
   font-size: 13px;
+  font-weight: 500;
   line-height: 1.45;
   color: var(--text-main);
+  box-shadow: var(--shadow-xs);
 }
 
 .auth-banner .icon-svg {
@@ -397,9 +409,9 @@
 
 .auth-submit {
   width: 100%;
-  min-height: 44px;
+  min-height: 46px;
   font-size: 14.5px;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .auth-footer-note {

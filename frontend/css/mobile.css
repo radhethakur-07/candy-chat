@@ -157,8 +157,8 @@
     height: 60px;
     min-height: 60px;
     padding: 0 16px;
-    background: var(--surface-main);
-    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, var(--surface-main) 0%, var(--c-butter-soft) 100%);
+    border-bottom: 2px solid var(--border-ink);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -169,8 +169,8 @@
   .mobile-panel-title {
     font-family: var(--font-heading);
     font-size: 18px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-weight: 800;
+    letter-spacing: -0.025em;
     color: var(--text-heading);
   }
 
@@ -186,8 +186,9 @@
 
   .mobile-card {
     background: var(--surface-main);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    border: 2px solid var(--border-ink);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-pop-sm);
     padding: 14px;
     display: flex;
     flex-direction: column;
@@ -355,7 +356,7 @@
     height: calc(var(--mobile-nav-height) + var(--safe-bottom));
     padding-bottom: var(--safe-bottom);
     background: var(--surface-main);
-    border-top: 1px solid var(--border);
+    border-top: 2px solid var(--border-ink);
     flex-shrink: 0;
     z-index: var(--z-sticky);
   }
@@ -370,30 +371,42 @@
     color: var(--text-secondary);
     font-family: var(--font-heading);
     font-size: 11px;
-    font-weight: 500;
+    font-weight: 600;
     position: relative;
     transition: color var(--transition-fast);
   }
 
   .mobile-nav-btn.is-active {
-    color: var(--brand-text);
-    font-weight: 700;
+    color: var(--text-heading);
+    font-weight: 800;
   }
 
   .mobile-nav-btn.is-active .mobile-nav-pill {
+    background: var(--c-butter, var(--brand-soft));
+    border: 1.5px solid var(--border-ink);
+    color: #171C24;
+  }
+
+  [data-theme="dark"] .mobile-nav-btn.is-active {
+    color: var(--brand-text);
+  }
+
+  [data-theme="dark"] .mobile-nav-btn.is-active .mobile-nav-pill {
     background: var(--brand-soft);
+    border-color: var(--brand-border);
     color: var(--brand-text);
   }
 
   .mobile-nav-pill {
-    width: 44px;
-    height: 28px;
+    width: 46px;
+    height: 30px;
     border-radius: var(--radius-pill);
+    border: 1.5px solid transparent;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     position: relative;
-    transition: background var(--transition-fast), color var(--transition-fast);
+    transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
   }
 
   .mobile-nav-icon {

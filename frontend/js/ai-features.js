@@ -44,7 +44,7 @@ export function openTranslateModal(message, chatId, onUpdate) {
             maxlength="40"
             placeholder="Or type another language (e.g. Italian, Korean)..."
           />
-          <button type="submit" class="btn btn-primary add-friend-btn">Translate</button>
+          <button type="submit" class="btn btn-primary custom-lang-submit">Translate</button>
         </form>
       </div>
     `,
@@ -137,7 +137,7 @@ export async function openSummaryModal(chatId, chatName) {
 
   const card = openModal({
     title: `AI Summary — ${chatName || 'Conversation'}`,
-    iconName: 'sparkles',
+    iconName: '',
     size: 'lg',
     bodyHtml: `
       <div class="stack-md" id="ai-summary-body">
@@ -261,7 +261,7 @@ export function renderSmartReplyBarMarkup(chatId) {
     return `
       <div class="smart-reply-panel">
         <div class="smart-reply-header">
-          <div class="smart-reply-title">${icon('sparkles')} <span>Generating Smart Replies...</span></div>
+          <div class="smart-reply-title"><span>Generating Smart Replies...</span></div>
           <button type="button" class="icon-btn smart-close-btn" data-smart-close aria-label="Close smart replies">${icon('x')}</button>
         </div>
         <div class="smart-reply-cards">
@@ -289,7 +289,6 @@ export function renderSmartReplyBarMarkup(chatId) {
     <div class="smart-reply-panel" aria-label="AI Smart Reply Suggestions">
       <div class="smart-reply-header">
         <div class="smart-reply-title">
-          ${icon('sparkles')}
           <span>Smart Replies</span>
         </div>
         <div class="smart-reply-actions">
