@@ -2,7 +2,7 @@ import { state } from './state.js';
 import { icon } from './icons.js';
 import { syncThemeToggleButtons } from './ui.js';
 
-export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorkspace }) {
+export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorkspace, onOpenJoinTemp }) {
   if (!root) return;
   const loggedIn = Boolean(state.isAuthenticated);
 
@@ -19,6 +19,7 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
 
           <nav class="landing-nav-actions" aria-label="Landing navigation">
             <a href="#features" class="landing-nav-link" id="landing-features-link">Features</a>
+            <button type="button" class="landing-nav-link" id="landing-temp-nav">Temporary Chat</button>
             <button
               type="button"
               class="icon-btn theme-toggle-btn"
@@ -64,6 +65,10 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
         <div class="landing-mobile-drawer" id="landing-mobile-drawer" hidden>
           <div class="landing-container landing-mobile-drawer-inner">
             <a href="#features" class="landing-mobile-link" id="landing-mobile-features-link">Features</a>
+            <button type="button" class="btn btn-secondary" id="landing-mobile-temp-btn">
+              ${icon('clock')}
+              <span>Join Temporary Room ID</span>
+            </button>
             ${loggedIn ? `
               <button type="button" class="btn btn-primary" id="landing-mobile-open-btn">
                 <span>Open Chats</span>
@@ -105,6 +110,10 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
                     Sign In
                   </button>
                 `}
+                <button type="button" class="btn btn-secondary landing-cta-btn" id="landing-hero-join-temp">
+                  ${icon('clock')}
+                  <span>Join with Room ID</span>
+                </button>
               </div>
             </div>
 
@@ -417,4 +426,12 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
   root.querySelector('#landing-hero-open')?.addEventListener('click', onOpenWorkspace);
   root.querySelector('#landing-mobile-open-btn')?.addEventListener('click', onOpenWorkspace);
   root.querySelector('#landing-footer-open')?.addEventListener('click', onOpenWorkspace);
+
+  const openJoinTemp = () => {
+    toggleMobileMenu(false);
+    onOpenJoinTemp?.();
+  };
+  root.querySelector('#landing-temp-nav')?.addEventListener('click', openJoinTemp);
+  root.querySelector('#landing-mobile-temp-btn')?.addEventListener('click', openJoinTemp);
+  root.querySelector('#landing-hero-join-temp')?.addEventListener('click', openJoinTemp);
 }

@@ -204,8 +204,23 @@ export const temporaryRoomsApi = {
       tempSession,
       ignoreUnauthorized: true
     }),
+  lookup: (identifier, tempSession = '') =>
+    request(`/api/temporary-rooms/lookup/${encodeURIComponent(identifier)}`, {
+      method: 'GET',
+      auth: Boolean(state.token),
+      tempSession,
+      ignoreUnauthorized: true
+    }),
   join: (token, { displayName = '', sessionToken = '' } = {}) =>
     request(`/api/temporary-rooms/${encodeURIComponent(token)}/join`, {
+      method: 'POST',
+      body: { displayName, sessionToken },
+      auth: Boolean(state.token),
+      tempSession: sessionToken,
+      ignoreUnauthorized: true
+    }),
+  joinByIdentifier: (identifier, { displayName = '', sessionToken = '' } = {}) =>
+    request(`/api/temporary-rooms/lookup/${encodeURIComponent(identifier)}/join`, {
       method: 'POST',
       body: { displayName, sessionToken },
       auth: Boolean(state.token),

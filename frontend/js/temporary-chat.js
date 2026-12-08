@@ -16,6 +16,42 @@ let dashboardTimerInterval = null;
 // Standalone temporary chatroom view state (strictly isolated from regular chats/state.messagesByRoom)
 let activeMount = null;
 
+function parseTempIdentifierInput(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return { type: 'empty', value: '' };
+
+  const tokenInUrl = trimmed.match(/\/temp\/([^/?#]+)/i);
+  if (tokenInUrl) {
+    return { type: 'token', value: decodeURIComponent(tokenInUrl[1]) };
+  }
+  const codeInUrl = trimmed.match(/\/temp-code\/([^/?#]+)/i);
+  if (codeInUrl) {
+    return { type: 'code', value: decodeURIComponent(codeInUrl[1]).toUpperCase() };
+  }
+  if (/^[A-Za-z0-9_-]{16,128}$/.test(trimmed) && !/^temp_[a-f0-9]{16,64}$/i.test(trimmed)) {
+    return { type: 'token', value: trimmed };
+  }
+  return { type: 'code', value: trimmed.toUpperCase() };
+}
+
+function renderRoomIdPill(shortCode, extraClass = '', compactLabel = 'Room ID') {
+  const code = String(shortCode || '').trim();
+  if (!code) return '';
+  return `
+    <button
+      type="button"
+      class="temp-room-id-pill ${extraClass}"
+      data-temp-copy-id="${escapeHtml(code)}"
+      title="Tap to copy Room ID (${escapeHtml(code)})"
+      aria-label="Copy Room ID ${escapeHtml(code)}"
+    >
+      <span class="temp-room-id-label">${escapeHtml(compactLabel)}</span>
+      <span class="temp-room-id-val">${escapeHtml(code)}</span>
+      <span class="temp-room-id-copy" aria-hidden="true">${icon('copy')}</span>
+    </button>
+  `;
+}
+
 function getStoredTempSession(roomId) {
   if (!roomId) return '';
   try {
@@ -105,7 +141,12 @@ function renderParticipantAvatar(name, avatarUrl, online = false, showDot = true
   `;
 }
 
-async function copyTextWithFeedback(text, btnEl = null) {
+async function copyTextWithFeedback(
+  text,
+  btnEl = null,
+  toastMessage = 'Invitation link copied to clipboard.',
+  { compact = false } = {}
+) {
   if (!text) return false;
   let copied = false;
   try {
@@ -134,18 +175,92 @@ async function copyTextWithFeedback(text, btnEl = null) {
   }
 
   if (copied) {
-    showToast('Invitation link copied to clipboard.', 'success', 2500);
+    showToast(toastMessage, 'success', 2500);
     if (btnEl) {
-      const prev = btnEl.innerHTML;
-      btnEl.innerHTML = `${icon('check')}<span>Copied!</span>`;
-      setTimeout(() => {
-        if (btnEl.isConnected) btnEl.innerHTML = prev;
-      }, 1800);
+      if (compact) {
+        const iconSlot = btnEl.querySelector('.temp-room-id-copy');
+        if (iconSlot) {
+          const prevIcon = iconSlot.innerHTML;
+          iconSlot.innerHTML = icon('check');
+          btnEl.classList.add('is-copied');
+          setTimeout(() => {
+            if (iconSlot.isConnected) iconSlot.innerHTML = prevIcon;
+            btnEl.classList.remove('is-copied');
+          }, 1800);
+        }
+      } else {
+        const prev = btnEl.innerHTML;
+        btnEl.innerHTML = `${icon('check')}<span>Copied!</span>`;
+        setTimeout(() => {
+          if (btnEl.isConnected) btnEl.innerHTML = prev;
+        }, 1800);
+      }
     }
   } else {
-    showToast('Could not copy automatically. Select and copy the link manually.', 'info');
+    showToast('Could not copy automatically. Select and copy manually.', 'info');
   }
   return copied;
+}
+
+function bindCopyIdButtons(scope = document) {
+  scope.querySelectorAll('[data-temp-copy-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const code = btn.getAttribute('data-temp-copy-id');
+      if (code) {
+        copyTextWithFeedback(code, btn, `Room ID ${code} copied to clipboard.`, { compact: true });
+      }
+    });
+  });
+}
+
+function bindRoomIdLookupForm(formEl, { inputSelector, buttonSelector, errorSelector, onSuccess }) {
+  if (!formEl) return;
+  const input = formEl.querySelector(inputSelector);
+  const submitBtn = formEl.querySelector(buttonSelector);
+  const errHost = formEl.querySelector(errorSelector);
+
+  formEl.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const parsed = parseTempIdentifierInput(input?.value || '');
+    if (parsed.type === 'empty') {
+      if (errHost) {
+        errHost.innerHTML = `<div class="auth-banner is-error">${icon('alertCircle')}<div>Please enter a Room ID (for example TC-77A0CA) or paste an invitation link.</div></div>`;
+      }
+      input?.focus();
+      return;
+    }
+
+    if (errHost) errHost.innerHTML = '';
+    const originalHtml = submitBtn ? submitBtn.innerHTML : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner spinner-sm"></span><span>Checking Room...</span>';
+    }
+
+    try {
+      const res = parsed.type === 'token'
+        ? await temporaryRoomsApi.validateInvite(parsed.value)
+        : await temporaryRoomsApi.lookup(parsed.value);
+
+      if (!res?.room) {
+        throw new Error('Room not found or has already ended.');
+      }
+      onSuccess?.({
+        inviteToken: parsed.type === 'token' ? parsed.value : '',
+        code: res.room.shortCode,
+        room: res.room
+      });
+    } catch (err) {
+      if (errHost) {
+        errHost.innerHTML = `<div class="auth-banner is-error">${icon('alertCircle')}<div>${escapeHtml(err.message || 'No active temporary room found for that Room ID.')}</div></div>`;
+      }
+    } finally {
+      if (submitBtn && submitBtn.isConnected) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalHtml;
+      }
+    }
+  });
 }
 
 async function shareInviteUrl({ url, shortCode, creatorName }) {
@@ -177,8 +292,13 @@ export function openShareInviteModal({ room, inviteUrl, onOpenRoom }) {
       <div class="stack-md">
         <div class="temp-meta-grid">
           <div class="temp-meta-tile">
-            <span class="temp-meta-label">Room Code</span>
-            <span class="temp-meta-value" style="font-family:var(--font-mono);">${escapeHtml(room.shortCode)}</span>
+            <span class="temp-meta-label">Room ID</span>
+            <div class="temp-meta-value-row">
+              <span class="temp-meta-value" style="font-family:var(--font-mono);">${escapeHtml(room.shortCode)}</span>
+              <button type="button" class="temp-meta-copy-btn" data-temp-copy-id="${escapeHtml(room.shortCode)}" title="Copy Room ID" aria-label="Copy Room ID ${escapeHtml(room.shortCode)}">
+                <span class="temp-room-id-copy">${icon('copy')}</span>
+              </button>
+            </div>
           </div>
           <div class="temp-meta-tile">
             <span class="temp-meta-label">Auto-Expires In</span>
@@ -245,6 +365,7 @@ export function openShareInviteModal({ room, inviteUrl, onOpenRoom }) {
       card.querySelector('#modal-copy-invite-btn')?.addEventListener('click', (e) => {
         copyTextWithFeedback(url, e.currentTarget);
       });
+      bindCopyIdButtons(card);
       card.querySelector('#modal-native-share-btn')?.addEventListener('click', () => {
         shareInviteUrl({ url, shortCode: room.shortCode, creatorName: room.creatorName });
       });
@@ -346,6 +467,31 @@ export function renderTemporaryDashboard(container, { onOpenRoom, onStateChanged
           </div>
         </section>
 
+        <section class="temp-join-id-card" aria-label="Join temporary chatroom with Room ID">
+          <div class="temp-join-id-head">
+            <div>
+              <h3 class="temp-join-id-title">Join with Room ID</h3>
+              <p class="temp-join-id-desc">Enter a Room ID (for example <span class="temp-inline-code">TC-77A0CA</span>) or paste an invitation link.</p>
+            </div>
+          </div>
+          <form class="temp-join-id-form" id="dash-join-id-form">
+            <input
+              id="dash-join-id-input"
+              type="text"
+              class="text-input temp-code-input"
+              placeholder="Enter Room ID (TC-77A0CA) or link..."
+              maxlength="240"
+              autocomplete="off"
+              autocapitalize="characters"
+            />
+            <button type="submit" class="btn btn-sage" id="dash-join-id-btn" style="min-height:44px;">
+              ${icon('arrowRight')}
+              <span>Join Room</span>
+            </button>
+            <div id="dash-join-id-error" class="temp-join-id-err" aria-live="polite"></div>
+          </form>
+        </section>
+
         ${entries.length > 0 ? `
           <div class="temp-rooms-list" aria-label="Active temporary rooms">
             ${entries.map(({ room, isCreator }) => {
@@ -358,16 +504,16 @@ export function renderTemporaryDashboard(container, { onOpenRoom, onStateChanged
               return `
                 <article class="temp-invite-card" data-temp-room-card="${escapeHtml(room.roomId)}">
                   <div class="temp-invite-head">
-                    <div class="temp-code-group">
-                      <span class="temp-room-code">${escapeHtml(room.shortCode)}</span>
-                      <span class="temp-status-pill ${isWaiting ? 'is-waiting' : ''}">
-                        <span class="temp-live-dot"></span>
-                        <span>${isWaiting ? 'Waiting for guest' : `${onlineCount}/${participants.length} Online`}</span>
+                    <div class="temp-invite-head-top">
+                      ${renderRoomIdPill(room.shortCode)}
+                      <span class="temp-timer-pill" title="Remaining room lifetime">
+                        ${icon('clock')}
+                        <span data-temp-countdown="${escapeHtml(room.expiresAt)}">${formatCountdown(room.expiresAt)}</span>
                       </span>
                     </div>
-                    <span class="temp-timer-pill" title="Remaining room lifetime">
-                      ${icon('clock')}
-                      <span data-temp-countdown="${escapeHtml(room.expiresAt)}">${formatCountdown(room.expiresAt)}</span>
+                    <span class="temp-status-pill ${isWaiting ? 'is-waiting' : ''}">
+                      <span class="temp-live-dot"></span>
+                      <span>${isWaiting ? 'Waiting for guest' : `${onlineCount}/${participants.length} Online`}</span>
                     </span>
                   </div>
 
@@ -487,6 +633,17 @@ export function renderTemporaryDashboard(container, { onOpenRoom, onStateChanged
 
   const roomMap = new Map(entries.map((entry) => [entry.room.roomId, entry]));
 
+  bindCopyIdButtons(container);
+
+  bindRoomIdLookupForm(container.querySelector('#dash-join-id-form'), {
+    inputSelector: '#dash-join-id-input',
+    buttonSelector: '#dash-join-id-btn',
+    errorSelector: '#dash-join-id-error',
+    onSuccess: ({ inviteToken, code }) => {
+      onOpenRoom?.({ inviteToken, code });
+    }
+  });
+
   container.querySelectorAll('.temp-url-input').forEach((input) => {
     input.addEventListener('focus', () => input.select());
   });
@@ -561,6 +718,74 @@ export function renderTemporaryDashboard(container, { onOpenRoom, onStateChanged
 }
 
 // ==========================================================================
+// STANDALONE "JOIN BY ROOM ID" ENTRY PAGE (#/join-temp)
+// ==========================================================================
+export function renderJoinByCodePage(root, { onResolved, onBack } = {}) {
+  if (!root) return;
+  const isAuth = Boolean(state.isAuthenticated);
+
+  root.innerHTML = `
+    <div class="temp-screen-page">
+      <div class="temp-join-shell">
+        <div class="temp-join-topbar">
+          <button type="button" class="btn btn-secondary btn-sm" id="temp-entry-back-btn">
+            ${icon('arrowLeft')}
+            <span>${isAuth ? 'Back to Chats' : 'Back to Home'}</span>
+          </button>
+          <button type="button" class="icon-btn theme-toggle-btn" data-theme-toggle aria-label="Toggle color theme"></button>
+        </div>
+
+        <section class="temp-join-card" aria-label="Join temporary chatroom with Room ID">
+          <div class="temp-join-header">
+            <div class="temp-join-icon">
+              ${icon('key')}
+            </div>
+            <h1 class="temp-join-title">Join Temporary Chat</h1>
+            <p class="temp-join-subtitle">
+              Enter the Room ID shared by your host (like <span class="temp-inline-code">TC-77A0CA</span>) or paste an invitation link—no account needed.
+            </p>
+          </div>
+
+          <form id="standalone-join-id-form" class="stack-md">
+            <div id="standalone-join-id-error" aria-live="polite"></div>
+
+            <div class="field-group">
+              <label class="field-label" for="standalone-join-id-input">Room ID or Invitation Link</label>
+              <input
+                id="standalone-join-id-input"
+                type="text"
+                required
+                maxlength="240"
+                class="text-input temp-code-input"
+                placeholder="TC-77A0CA or https://..."
+                autocomplete="off"
+                autocapitalize="characters"
+              />
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="standalone-join-id-btn" style="min-height:46px;">
+              ${icon('arrowRight')}
+              <span>Continue to Chatroom</span>
+            </button>
+          </form>
+        </section>
+      </div>
+    </div>
+  `;
+  syncThemeToggleButtons();
+
+  root.querySelector('#temp-entry-back-btn')?.addEventListener('click', () => onBack?.());
+  root.querySelector('#standalone-join-id-input')?.focus();
+
+  bindRoomIdLookupForm(root.querySelector('#standalone-join-id-form'), {
+    inputSelector: '#standalone-join-id-input',
+    buttonSelector: '#standalone-join-id-btn',
+    errorSelector: '#standalone-join-id-error',
+    onSuccess: (resolved) => onResolved?.(resolved)
+  });
+}
+
+// ==========================================================================
 // STANDALONE TEMPORARY ROOM VIEW (Join Screen + Real-Time Chat + End Screen)
 // ==========================================================================
 export function unmountTemporaryRoomView() {
@@ -581,7 +806,7 @@ export function unmountTemporaryRoomView() {
 
 export async function mountTemporaryRoomView(
   root,
-  { token = '', roomId = '', onExitToWorkspace, onExitHome } = {}
+  { token = '', roomId = '', code = '', onExitToWorkspace, onExitHome } = {}
 ) {
   if (!root) return;
   unmountTemporaryRoomView();
@@ -590,6 +815,7 @@ export async function mountTemporaryRoomView(
     root,
     token: (token || '').trim(),
     roomId: (roomId || '').trim(),
+    code: (code || '').trim(),
     phase: 'loading', // 'loading' | 'join' | 'chat' | 'ended' | 'expired' | 'full' | 'invalid' | 'left'
     statusMessage: '',
     room: null,
@@ -648,13 +874,13 @@ export async function mountTemporaryRoomView(
             </div>
 
             <div style="display:flex;flex-direction:column;gap:10px;">
-              ${kind === 'left' && ctx.token ? `
+              ${kind === 'left' && (ctx.token || ctx.code) ? `
                 <button type="button" class="btn btn-primary" id="temp-rejoin-link-btn" style="min-height:44px;">
                   ${icon('refresh')}
                   <span>Rejoin Temporary Chat</span>
                 </button>
               ` : ''}
-              <button type="button" class="btn ${kind === 'left' && ctx.token ? 'btn-secondary' : 'btn-primary'}" id="temp-terminal-primary-btn" style="min-height:44px;">
+              <button type="button" class="btn ${kind === 'left' && (ctx.token || ctx.code) ? 'btn-secondary' : 'btn-primary'}" id="temp-terminal-primary-btn" style="min-height:44px;">
                 ${icon(canReturnToApp ? 'messageSquare' : 'arrowLeft')}
                 <span>${canReturnToApp ? 'Return to Candy Chat' : 'Go to Home Page'}</span>
               </button>
@@ -707,8 +933,13 @@ export async function mountTemporaryRoomView(
 
             <div class="temp-meta-grid">
               <div class="temp-meta-tile">
-                <span class="temp-meta-label">Room Code</span>
-                <span class="temp-meta-value" style="font-family:var(--font-mono);">${escapeHtml(room.shortCode)}</span>
+                <span class="temp-meta-label">Room ID</span>
+                <div class="temp-meta-value-row">
+                  <span class="temp-meta-value" style="font-family:var(--font-mono);">${escapeHtml(room.shortCode)}</span>
+                  <button type="button" class="temp-meta-copy-btn" data-temp-copy-id="${escapeHtml(room.shortCode)}" title="Copy Room ID" aria-label="Copy Room ID ${escapeHtml(room.shortCode)}">
+                    <span class="temp-room-id-copy">${icon('copy')}</span>
+                  </button>
+                </div>
               </div>
               <div class="temp-meta-tile">
                 <span class="temp-meta-label">Participants</span>
@@ -752,6 +983,7 @@ export async function mountTemporaryRoomView(
       </div>
     `;
     syncThemeToggleButtons();
+    bindCopyIdButtons(ctx.root);
 
     ctx.root.querySelector('#temp-join-back-btn')?.addEventListener('click', () => {
       unmountTemporaryRoomView();
@@ -784,10 +1016,15 @@ export async function mountTemporaryRoomView(
 
       try {
         const storedSession = getStoredTempSession(room.roomId);
-        const res = await temporaryRoomsApi.join(ctx.token, {
-          displayName: guestName,
-          sessionToken: storedSession
-        });
+        const res = ctx.token
+          ? await temporaryRoomsApi.join(ctx.token, {
+            displayName: guestName,
+            sessionToken: storedSession
+          })
+          : await temporaryRoomsApi.joinByIdentifier(ctx.code || room.shortCode || room.roomId, {
+            displayName: guestName,
+            sessionToken: storedSession
+          });
         if (!isCurrent()) return;
         enterChatroomState(res);
       } catch (err) {
@@ -901,15 +1138,15 @@ export async function mountTemporaryRoomView(
 
     headerHost.innerHTML = `
       <div class="temp-room-header-left">
-        <button type="button" class="btn btn-secondary btn-sm" id="temp-leave-room-btn" title="Leave temporary room">
+        <button type="button" class="btn btn-secondary btn-sm temp-leave-btn" id="temp-leave-room-btn" title="Leave temporary room" aria-label="Leave temporary room">
           ${icon('logOut')}
-          <span>Leave Room</span>
+          <span class="btn-label-mobile-hide">Leave Room</span>
         </button>
 
         <div class="temp-room-title-block">
           <div class="temp-room-title-row">
             <h2 class="temp-room-name">Temporary Chat</h2>
-            <span class="temp-room-code" style="font-size:11.5px;padding:2px 8px;">${escapeHtml(room.shortCode)}</span>
+            ${renderRoomIdPill(room.shortCode, 'is-compact temp-room-id-desktop', 'ID')}
           </div>
           <div class="temp-room-sub">
             <span class="${peer?.online ? 'chat-peer-status is-online' : ''}" style="display:inline-flex;align-items:center;gap:5px;">
@@ -950,15 +1187,22 @@ export async function mountTemporaryRoomView(
     if (stripHost) {
       stripHost.innerHTML = `
         <span class="temp-session-strip-left">
-          <span class="temp-live-dot" style="color:var(--success);"></span>
-          <span>Temporary Session • ${participants.length}/${room.maxParticipants} Participants (${onlineCount} online)</span>
+          ${renderRoomIdPill(room.shortCode, 'is-compact temp-room-id-mobile', 'ID')}
+          <span class="temp-strip-status">
+            <span class="temp-live-dot" style="color:var(--success);"></span>
+            <span class="temp-strip-text-desktop">Temporary Session • ${participants.length}/${room.maxParticipants} Participants (${onlineCount} online)</span>
+            <span class="temp-strip-text-mobile">${participants.length}/${room.maxParticipants} • ${onlineCount} online</span>
+          </span>
         </span>
-        <span class="temp-timer-pill" style="padding:2px 9px;font-size:11.5px;">
+        <span class="temp-timer-pill temp-strip-timer" style="padding:2px 9px;font-size:11.5px;">
           ${icon('clock')}
           <span data-temp-countdown="${escapeHtml(room.expiresAt)}">${formatCountdown(room.expiresAt)}</span>
         </span>
       `;
     }
+
+    bindCopyIdButtons(headerHost);
+    bindCopyIdButtons(stripHost);
 
     if (reconnectHost) {
       reconnectHost.innerHTML = !ctx.socketConnected
@@ -1480,13 +1724,15 @@ export async function mountTemporaryRoomView(
         return;
       }
 
-      if (!ctx.token) {
+      if (!ctx.token && !ctx.code) {
         ctx.phase = 'invalid';
         render();
         return;
       }
 
-      const info = await temporaryRoomsApi.validateInvite(ctx.token);
+      const info = ctx.token
+        ? await temporaryRoomsApi.validateInvite(ctx.token)
+        : await temporaryRoomsApi.lookup(ctx.code);
       if (!isCurrent()) return;
 
       ctx.room = info.room;
@@ -1497,10 +1743,15 @@ export async function mountTemporaryRoomView(
       const existingSession = getStoredTempSession(ctx.roomId);
       if (existingSession || ctx.viewer.isParticipant) {
         try {
-          const res = await temporaryRoomsApi.join(ctx.token, {
-            displayName: ctx.viewer.displayName || state.myName || '',
-            sessionToken: existingSession
-          });
+          const res = ctx.token
+            ? await temporaryRoomsApi.join(ctx.token, {
+              displayName: ctx.viewer.displayName || state.myName || '',
+              sessionToken: existingSession
+            })
+            : await temporaryRoomsApi.joinByIdentifier(ctx.code || ctx.roomId, {
+              displayName: ctx.viewer.displayName || state.myName || '',
+              sessionToken: existingSession
+            });
           if (!isCurrent()) return;
           enterChatroomState(res);
           return;

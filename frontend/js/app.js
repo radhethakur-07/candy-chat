@@ -3,7 +3,11 @@ import { setUnauthorizedHandler } from './api.js';
 import { restoreSession, logoutUser, renderAuthView } from './auth.js';
 import { mountChatWorkspace, unmountChatWorkspace } from './chat.js';
 import { renderLandingView } from './landing.js';
-import { mountTemporaryRoomView, unmountTemporaryRoomView } from './temporary-chat.js';
+import {
+  mountTemporaryRoomView,
+  unmountTemporaryRoomView,
+  renderJoinByCodePage
+} from './temporary-chat.js';
 import { showToast, initTheme, toggleTheme, syncThemeToggleButtons } from './ui.js';
 
 const appRoot = document.getElementById('app');
@@ -26,15 +30,24 @@ function getTemporaryRouteParams() {
   const hash = window.location.hash || '';
   const hashTokenMatch = hash.match(/^#\/temp\/([^/?#]+)/);
   if (hashTokenMatch) {
-    return { token: decodeURIComponent(hashTokenMatch[1]), roomId: '' };
+    return { token: decodeURIComponent(hashTokenMatch[1]), roomId: '', code: '' };
+  }
+  const hashCodeMatch = hash.match(/^#\/temp-code\/([^/?#]+)/);
+  if (hashCodeMatch) {
+    return { token: '', roomId: '', code: decodeURIComponent(hashCodeMatch[1]) };
   }
   const hashRoomMatch = hash.match(/^#\/temp-room\/([^/?#]+)/);
   if (hashRoomMatch) {
-    return { token: '', roomId: decodeURIComponent(hashRoomMatch[1]) };
+    return { token: '', roomId: decodeURIComponent(hashRoomMatch[1]), code: '' };
   }
-  const pathMatch = (window.location.pathname || '').match(/^\/temp\/([^/?#]+)$/);
+  const path = window.location.pathname || '';
+  const pathMatch = path.match(/^\/temp\/([^/?#]+)$/);
   if (pathMatch) {
-    return { token: decodeURIComponent(pathMatch[1]), roomId: '' };
+    return { token: decodeURIComponent(pathMatch[1]), roomId: '', code: '' };
+  }
+  const pathCodeMatch = path.match(/^\/temp-code\/([^/?#]+)$/);
+  if (pathCodeMatch) {
+    return { token: '', roomId: '', code: decodeURIComponent(pathCodeMatch[1]) };
   }
   return null;
 }
@@ -53,7 +66,7 @@ function renderActiveView() {
   const tempRoute = getTemporaryRouteParams();
 
   if (tempRoute) {
-    const tempKey = `${tempRoute.token}|${tempRoute.roomId}|${state.isAuthenticated ? state.myId : 'guest'}`;
+    const tempKey = `${tempRoute.token}|${tempRoute.roomId}|${tempRoute.code}|${state.isAuthenticated ? state.myId : 'guest'}`;
     if (mountedView === 'temp' && mountedTempKey === tempKey) return;
     mountedView = 'temp';
     mountedTempKey = tempKey;
@@ -61,6 +74,7 @@ function renderActiveView() {
     mountTemporaryRoomView(appRoot, {
       token: tempRoute.token,
       roomId: tempRoute.roomId,
+      code: tempRoute.code,
       onExitToWorkspace: () => {
         mountedView = null;
         mountedTempKey = '';
@@ -76,7 +90,7 @@ function renderActiveView() {
       onExitHome: () => {
         mountedView = null;
         mountedTempKey = '';
-        if (window.location.pathname.startsWith('/temp/')) {
+        if (window.location.pathname.startsWith('/temp/') || window.location.pathname.startsWith('/temp-code/')) {
           window.history.replaceState(null, '', '/#/');
         } else {
           navigateHash('#/');
@@ -90,6 +104,32 @@ function renderActiveView() {
 
   mountedTempKey = '';
   unmountTemporaryRoomView();
+
+  if (hash === '#/join-temp') {
+    mountedView = 'join-temp';
+    unmountChatWorkspace();
+    renderJoinByCodePage(appRoot, {
+      onResolved: ({ inviteToken, code }) => {
+        if (inviteToken) {
+          navigateHash(`#/temp/${encodeURIComponent(inviteToken)}`);
+        } else if (code) {
+          navigateHash(`#/temp-code/${encodeURIComponent(code)}`);
+        }
+      },
+      onBack: () => {
+        if (state.isAuthenticated) {
+          state.workspaceView = 'temporary';
+          state.selectedChat = null;
+          navigateHash('#/chat');
+        } else {
+          navigateHash('#/');
+        }
+        renderActiveView();
+      }
+    });
+    syncThemeToggleButtons();
+    return;
+  }
 
   if (state.isAuthenticated) {
     if (hash === '#/home') {
@@ -107,6 +147,10 @@ function renderActiveView() {
         },
         onOpenWorkspace: () => {
           navigateHash('#/chat');
+          renderActiveView();
+        },
+        onOpenJoinTemp: () => {
+          navigateHash('#/join-temp');
           renderActiveView();
         }
       });
@@ -153,6 +197,10 @@ function renderActiveView() {
       },
       onOpenWorkspace: () => {
         navigateHash('#/chat');
+        renderActiveView();
+      },
+      onOpenJoinTemp: () => {
+        navigateHash('#/join-temp');
         renderActiveView();
       }
     });

@@ -23,6 +23,7 @@ const router = express.Router();
 
 const SAFE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 const SAFE_ROOM_ID_PATTERN = /^temp_[a-f0-9]{16,64}$/i;
+const SAFE_CODE_PATTERN = /^(?:TC-?)?([A-Fa-f0-9]{6,8})$/;
 
 const createRoomLimiter = createRateLimiter({
     windowMs: 60 * 1000,
@@ -38,12 +39,46 @@ const validateInviteLimiter = createRateLimiter({
     message: 'Too many invitation checks. Please wait a moment and try again.'
 });
 
+const lookupByCodeLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    maxRequests: 15,
+    keyPrefix: 'temp_lookup_code',
+    message: 'Too many Room ID attempts. Please wait a minute before trying again.'
+});
+
 const joinRoomLimiter = createRateLimiter({
     windowMs: 60 * 1000,
     maxRequests: 25,
     keyPrefix: 'temp_join',
     message: 'Too many join attempts. Please wait a moment and try again.'
 });
+
+function normalizeRoomCode(raw = '') {
+    const cleaned = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+    const match = cleaned.match(SAFE_CODE_PATTERN);
+    return match ? `TC-${match[1]}` : '';
+}
+
+async function resolveRoomByIdentifier(rawIdentifier, lean = false) {
+    const raw = typeof rawIdentifier === 'string' ? rawIdentifier.trim() : '';
+    if (!raw) return null;
+
+    let query = null;
+    if (SAFE_ROOM_ID_PATTERN.test(raw)) {
+        query = { roomId: raw };
+    } else {
+        const normalizedCode = normalizeRoomCode(raw);
+        if (normalizedCode) {
+            query = { shortCode: normalizedCode, status: 'active' };
+        } else if (SAFE_TOKEN_PATTERN.test(raw)) {
+            query = { inviteTokenHash: hashToken(raw) };
+        }
+    }
+
+    if (!query) return null;
+    const op = TemporaryRoom.findOne(query);
+    return lean ? op.lean() : op;
+}
 
 async function resolveOptionalPermanentUser(req) {
     try {
@@ -76,7 +111,12 @@ router.post('/', authenticateToken, createRoomLimiter, async (req, res) => {
         const now = new Date();
         const expiresAt = new Date(now.getTime() + ttlMs);
         const roomId = generateRoomId();
-        const shortCode = generateShortCode();
+        let shortCode = generateShortCode();
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+            const exists = await TemporaryRoom.exists({ shortCode, status: 'active' });
+            if (!exists) break;
+            shortCode = generateShortCode();
+        }
         const rawInviteToken = generateInviteToken();
         const inviteTokenHash = hashToken(rawInviteToken);
 
@@ -291,6 +331,241 @@ router.get('/room/:roomId/messages', async (req, res) => {
     }
 });
 
+async function respondWithRoomPreview(req, res, room, notFoundMessage) {
+    const io = req.app.get('io');
+    if (!room || room.status === 'ended') {
+        return res.status(404).json({
+            code: 'TEMP_ROOM_ENDED_OR_NOT_FOUND',
+            message: notFoundMessage
+        });
+    }
+    if (room.status === 'expired' || new Date(room.expiresAt).getTime() <= Date.now()) {
+        await destroyTemporaryRoom({ roomId: room.roomId, reason: 'expired', io });
+        return res.status(410).json({
+            code: 'TEMP_ROOM_EXPIRED',
+            message: 'This temporary chat has expired and all messages were permanently deleted.'
+        });
+    }
+
+    let viewerParticipant = null;
+    const tempToken = extractTempSessionToken(req);
+    if (tempToken) {
+        const verified = await verifyActiveRoomSession(tempToken, room.roomId, io);
+        if (verified) viewerParticipant = verified.participant;
+    }
+
+    const authUser = await resolveOptionalPermanentUser(req);
+    if (!viewerParticipant && authUser) {
+        viewerParticipant = (room.participants || []).find((p) => p.userId === authUser.id) || null;
+    }
+
+    return res.status(200).json({
+        room: sanitizeRoomPublic(room, false),
+        viewer: {
+            isAuthenticated: Boolean(authUser),
+            isParticipant: Boolean(viewerParticipant),
+            role: viewerParticipant?.role || null,
+            participantId: viewerParticipant?.participantId || null,
+            displayName: viewerParticipant?.displayName || (authUser ? authUser.name : '')
+        }
+    });
+}
+
+async function handleJoinExistingRoom(req, res, existingRoom, notFoundMessage) {
+    const io = req.app.get('io');
+    if (!existingRoom || existingRoom.status === 'ended') {
+        return res.status(404).json({
+            code: 'TEMP_ROOM_ENDED_OR_NOT_FOUND',
+            message: notFoundMessage
+        });
+    }
+    if (existingRoom.status === 'expired' || new Date(existingRoom.expiresAt).getTime() <= Date.now()) {
+        await destroyTemporaryRoom({ roomId: existingRoom.roomId, reason: 'expired', io });
+        return res.status(410).json({
+            code: 'TEMP_ROOM_EXPIRED',
+            message: 'This temporary chat has expired and was permanently deleted.'
+        });
+    }
+
+    // Case A: Reconnect an existing scoped session for this exact room
+    const tempSessionToken = extractTempSessionToken(req);
+    if (tempSessionToken) {
+        const verified = await verifyActiveRoomSession(tempSessionToken, existingRoom.roomId, io);
+        if (verified) {
+            const { room: verifiedRoom, participant } = verified;
+            const messages = await TemporaryMessage.find({ roomId: verifiedRoom.roomId })
+                .sort({ timestamp: 1, _id: 1 })
+                .lean();
+
+            return res.status(200).json({
+                room: sanitizeRoomPublic(verifiedRoom),
+                participant: {
+                    participantId: participant.participantId,
+                    displayName: participant.displayName,
+                    avatar: participant.avatar || '',
+                    role: participant.role,
+                    isGuest: Boolean(participant.isGuest)
+                },
+                sessionToken: tempSessionToken,
+                messages: messages.map(sanitizeTempMessage)
+            });
+        }
+    }
+
+    // Case B: Authenticated Candy Chat user already participating (creator or invited user rejoining)
+    const authUser = await resolveOptionalPermanentUser(req);
+    if (authUser) {
+        const existingMember = (existingRoom.participants || []).find((p) => p.userId === authUser.id);
+        if (existingMember) {
+            const { token: refreshedToken, sessionTokenHash } = issueTempSessionToken({
+                roomId: existingRoom.roomId,
+                participantId: existingMember.participantId,
+                role: existingMember.role,
+                isGuest: false,
+                expiresAt: existingRoom.expiresAt
+            });
+            existingMember.sessionTokenHash = sessionTokenHash;
+            existingMember.lastSeenAt = new Date();
+            existingRoom.allDisconnectedAt = null;
+            await existingRoom.save();
+
+            const messages = await TemporaryMessage.find({ roomId: existingRoom.roomId })
+                .sort({ timestamp: 1, _id: 1 })
+                .lean();
+
+            return res.status(200).json({
+                room: sanitizeRoomPublic(existingRoom),
+                participant: {
+                    participantId: existingMember.participantId,
+                    displayName: existingMember.displayName,
+                    avatar: existingMember.avatar || '',
+                    role: existingMember.role,
+                    isGuest: false
+                },
+                sessionToken: refreshedToken,
+                messages: messages.map(sanitizeTempMessage)
+            });
+        }
+    }
+
+    // Case C: New participant joining -> validate displayName & enforce participant limit atomically
+    const requestedName = sanitizeDisplayName(req.body?.displayName, 40);
+    const displayName = authUser
+        ? (requestedName || sanitizeDisplayName(authUser.name, 40) || 'Member')
+        : requestedName;
+
+    if (!displayName) {
+        return res.status(400).json({ message: 'Please enter a display name (1–40 characters) to join.' });
+    }
+
+    const participantId = generateParticipantId(authUser ? 'usr' : 'guest');
+    const isGuest = !authUser;
+    const { token: newSessionToken, sessionTokenHash } = issueTempSessionToken({
+        roomId: existingRoom.roomId,
+        participantId,
+        role: 'participant',
+        isGuest,
+        expiresAt: existingRoom.expiresAt
+    });
+
+    const now = new Date();
+    const participantDoc = {
+        participantId,
+        userId: authUser ? authUser.id : null,
+        displayName,
+        avatar: authUser ? (authUser.avatar || '') : '',
+        role: 'participant',
+        isGuest,
+        sessionTokenHash,
+        online: false,
+        joinedAt: now,
+        lastSeenAt: now
+    };
+
+    const atomicQuery = {
+        roomId: existingRoom.roomId,
+        status: 'active',
+        expiresAt: { $gt: now },
+        $expr: { $lt: [{ $size: '$participants' }, '$maxParticipants'] }
+    };
+    if (authUser) {
+        atomicQuery['participants.userId'] = { $ne: authUser.id };
+    }
+
+    const updatedRoom = await TemporaryRoom.findOneAndUpdate(
+        atomicQuery,
+        {
+            $push: { participants: participantDoc },
+            $set: { lastActivityAt: now, allDisconnectedAt: null }
+        },
+        { returnDocument: 'after' }
+    );
+
+    if (!updatedRoom) {
+        const latest = await TemporaryRoom.findOne({ roomId: existingRoom.roomId }).lean();
+        if (!latest || latest.status !== 'active') {
+            return res.status(404).json({ code: 'TEMP_ROOM_ENDED_OR_NOT_FOUND', message: 'This temporary chat has ended.' });
+        }
+        if (new Date(latest.expiresAt).getTime() <= Date.now()) {
+            await destroyTemporaryRoom({ roomId: latest.roomId, reason: 'expired', io });
+            return res.status(410).json({ code: 'TEMP_ROOM_EXPIRED', message: 'This temporary chat has expired.' });
+        }
+        return res.status(409).json({
+            code: 'TEMP_ROOM_FULL',
+            message: 'This temporary chatroom already has the maximum number of participants.'
+        });
+    }
+
+    const messages = await TemporaryMessage.find({ roomId: updatedRoom.roomId })
+        .sort({ timestamp: 1, _id: 1 })
+        .lean();
+
+    return res.status(200).json({
+        room: sanitizeRoomPublic(updatedRoom),
+        participant: {
+            participantId,
+            displayName,
+            avatar: participantDoc.avatar,
+            role: 'participant',
+            isGuest
+        },
+        sessionToken: newSessionToken,
+        messages: messages.map(sanitizeTempMessage)
+    });
+}
+
+// 5a. Lookup temporary room by Room ID / Code / Token (rate-limited for short codes)
+router.get('/lookup/:identifier', lookupByCodeLimiter, async (req, res) => {
+    try {
+        const room = await resolveRoomByIdentifier(req.params.identifier, true);
+        return await respondWithRoomPreview(
+            req,
+            res,
+            room,
+            'No active temporary chat matches that Room ID, or the room has already ended.'
+        );
+    } catch (error) {
+        console.error('Lookup temporary room error:', error?.message || error);
+        return res.status(500).json({ message: 'Unable to look up Room ID.' });
+    }
+});
+
+// 5b. Join or reconnect via Room ID / Code / Token
+router.post('/lookup/:identifier/join', lookupByCodeLimiter, async (req, res) => {
+    try {
+        const existingRoom = await resolveRoomByIdentifier(req.params.identifier, false);
+        return await handleJoinExistingRoom(
+            req,
+            res,
+            existingRoom,
+            'No active temporary chat matches that Room ID, or the room has already ended.'
+        );
+    } catch (error) {
+        console.error('Join temporary room by ID error:', error?.message || error);
+        return res.status(500).json({ message: 'Unable to join temporary chatroom.' });
+    }
+});
+
 // 5. Validate an invitation token and return safe public room preview metadata
 router.get('/:token', validateInviteLimiter, async (req, res) => {
     try {
@@ -302,45 +577,13 @@ router.get('/:token', validateInviteLimiter, async (req, res) => {
             });
         }
 
-        const io = req.app.get('io');
         const room = await TemporaryRoom.findOne({ inviteTokenHash: hashToken(rawToken) }).lean();
-        if (!room || room.status === 'ended') {
-            return res.status(404).json({
-                code: 'TEMP_ROOM_ENDED_OR_NOT_FOUND',
-                message: 'This temporary chat has ended or the invitation link is invalid.'
-            });
-        }
-        if (room.status === 'expired' || new Date(room.expiresAt).getTime() <= Date.now()) {
-            await destroyTemporaryRoom({ roomId: room.roomId, reason: 'expired', io });
-            return res.status(410).json({
-                code: 'TEMP_ROOM_EXPIRED',
-                message: 'This temporary chat has expired and all messages were permanently deleted.'
-            });
-        }
-
-        // Optionally recognize if caller already holds a session or Candy Chat account
-        let viewerParticipant = null;
-        const tempToken = extractTempSessionToken(req);
-        if (tempToken) {
-            const verified = await verifyActiveRoomSession(tempToken, room.roomId, io);
-            if (verified) viewerParticipant = verified.participant;
-        }
-
-        const authUser = await resolveOptionalPermanentUser(req);
-        if (!viewerParticipant && authUser) {
-            viewerParticipant = (room.participants || []).find((p) => p.userId === authUser.id) || null;
-        }
-
-        return res.status(200).json({
-            room: sanitizeRoomPublic(room, false),
-            viewer: {
-                isAuthenticated: Boolean(authUser),
-                isParticipant: Boolean(viewerParticipant),
-                role: viewerParticipant?.role || null,
-                participantId: viewerParticipant?.participantId || null,
-                displayName: viewerParticipant?.displayName || (authUser ? authUser.name : '')
-            }
-        });
+        return await respondWithRoomPreview(
+            req,
+            res,
+            room,
+            'This temporary chat has ended or the invitation link is invalid.'
+        );
     } catch (error) {
         console.error('Validate temporary invite error:', error?.message || error);
         return res.status(500).json({ message: 'Unable to validate invitation link.' });
@@ -358,169 +601,13 @@ router.post('/:token/join', joinRoomLimiter, async (req, res) => {
             });
         }
 
-        const io = req.app.get('io');
-        const inviteTokenHash = hashToken(rawToken);
-        const existingRoom = await TemporaryRoom.findOne({ inviteTokenHash });
-
-        if (!existingRoom || existingRoom.status === 'ended') {
-            return res.status(404).json({
-                code: 'TEMP_ROOM_ENDED_OR_NOT_FOUND',
-                message: 'This temporary chat has ended or the invitation link is invalid.'
-            });
-        }
-        if (existingRoom.status === 'expired' || new Date(existingRoom.expiresAt).getTime() <= Date.now()) {
-            await destroyTemporaryRoom({ roomId: existingRoom.roomId, reason: 'expired', io });
-            return res.status(410).json({
-                code: 'TEMP_ROOM_EXPIRED',
-                message: 'This temporary chat has expired and was permanently deleted.'
-            });
-        }
-
-        // Case A: Reconnect an existing scoped session for this exact room
-        const tempSessionToken = extractTempSessionToken(req);
-        if (tempSessionToken) {
-            const verified = await verifyActiveRoomSession(tempSessionToken, existingRoom.roomId, io);
-            if (verified) {
-                const { room: verifiedRoom, participant } = verified;
-                const messages = await TemporaryMessage.find({ roomId: verifiedRoom.roomId })
-                    .sort({ timestamp: 1, _id: 1 })
-                    .lean();
-
-                return res.status(200).json({
-                    room: sanitizeRoomPublic(verifiedRoom),
-                    participant: {
-                        participantId: participant.participantId,
-                        displayName: participant.displayName,
-                        avatar: participant.avatar || '',
-                        role: participant.role,
-                        isGuest: Boolean(participant.isGuest)
-                    },
-                    sessionToken: tempSessionToken,
-                    messages: messages.map(sanitizeTempMessage)
-                });
-            }
-        }
-
-        // Case B: Authenticated Candy Chat user already participating (creator or invited user rejoining)
-        const authUser = await resolveOptionalPermanentUser(req);
-        if (authUser) {
-            const existingMember = (existingRoom.participants || []).find((p) => p.userId === authUser.id);
-            if (existingMember) {
-                const { token: refreshedToken, sessionTokenHash } = issueTempSessionToken({
-                    roomId: existingRoom.roomId,
-                    participantId: existingMember.participantId,
-                    role: existingMember.role,
-                    isGuest: false,
-                    expiresAt: existingRoom.expiresAt
-                });
-                existingMember.sessionTokenHash = sessionTokenHash;
-                existingMember.lastSeenAt = new Date();
-                existingRoom.allDisconnectedAt = null;
-                await existingRoom.save();
-
-                const messages = await TemporaryMessage.find({ roomId: existingRoom.roomId })
-                    .sort({ timestamp: 1, _id: 1 })
-                    .lean();
-
-                return res.status(200).json({
-                    room: sanitizeRoomPublic(existingRoom),
-                    participant: {
-                        participantId: existingMember.participantId,
-                        displayName: existingMember.displayName,
-                        avatar: existingMember.avatar || '',
-                        role: existingMember.role,
-                        isGuest: false
-                    },
-                    sessionToken: refreshedToken,
-                    messages: messages.map(sanitizeTempMessage)
-                });
-            }
-        }
-
-        // Case C: New participant joining -> validate displayName & enforce participant limit atomically
-        const requestedName = sanitizeDisplayName(req.body?.displayName, 40);
-        const displayName = authUser
-            ? (requestedName || sanitizeDisplayName(authUser.name, 40) || 'Member')
-            : requestedName;
-
-        if (!displayName) {
-            return res.status(400).json({ message: 'Please enter a display name (1–40 characters) to join.' });
-        }
-
-        const participantId = generateParticipantId(authUser ? 'usr' : 'guest');
-        const isGuest = !authUser;
-        const { token: newSessionToken, sessionTokenHash } = issueTempSessionToken({
-            roomId: existingRoom.roomId,
-            participantId,
-            role: 'participant',
-            isGuest,
-            expiresAt: existingRoom.expiresAt
-        });
-
-        const now = new Date();
-        const participantDoc = {
-            participantId,
-            userId: authUser ? authUser.id : null,
-            displayName,
-            avatar: authUser ? (authUser.avatar || '') : '',
-            role: 'participant',
-            isGuest,
-            sessionTokenHash,
-            online: false,
-            joinedAt: now,
-            lastSeenAt: now
-        };
-
-        const atomicQuery = {
-            roomId: existingRoom.roomId,
-            status: 'active',
-            expiresAt: { $gt: now },
-            $expr: { $lt: [{ $size: '$participants' }, '$maxParticipants'] }
-        };
-        if (authUser) {
-            atomicQuery['participants.userId'] = { $ne: authUser.id };
-        }
-
-        const updatedRoom = await TemporaryRoom.findOneAndUpdate(
-            atomicQuery,
-            {
-                $push: { participants: participantDoc },
-                $set: { lastActivityAt: now, allDisconnectedAt: null }
-            },
-            { returnDocument: 'after' }
+        const existingRoom = await TemporaryRoom.findOne({ inviteTokenHash: hashToken(rawToken) });
+        return await handleJoinExistingRoom(
+            req,
+            res,
+            existingRoom,
+            'This temporary chat has ended or the invitation link is invalid.'
         );
-
-        if (!updatedRoom) {
-            const latest = await TemporaryRoom.findOne({ roomId: existingRoom.roomId }).lean();
-            if (!latest || latest.status !== 'active') {
-                return res.status(404).json({ code: 'TEMP_ROOM_ENDED_OR_NOT_FOUND', message: 'This temporary chat has ended.' });
-            }
-            if (new Date(latest.expiresAt).getTime() <= Date.now()) {
-                await destroyTemporaryRoom({ roomId: latest.roomId, reason: 'expired', io });
-                return res.status(410).json({ code: 'TEMP_ROOM_EXPIRED', message: 'This temporary chat has expired.' });
-            }
-            return res.status(409).json({
-                code: 'TEMP_ROOM_FULL',
-                message: 'This temporary chatroom already has the maximum number of participants.'
-            });
-        }
-
-        const messages = await TemporaryMessage.find({ roomId: updatedRoom.roomId })
-            .sort({ timestamp: 1, _id: 1 })
-            .lean();
-
-        return res.status(200).json({
-            room: sanitizeRoomPublic(updatedRoom),
-            participant: {
-                participantId,
-                displayName,
-                avatar: participantDoc.avatar,
-                role: 'participant',
-                isGuest
-            },
-            sessionToken: newSessionToken,
-            messages: messages.map(sanitizeTempMessage)
-        });
     } catch (error) {
         console.error('Join temporary room error:', error?.message || error);
         return res.status(500).json({ message: 'Unable to join temporary chatroom.' });

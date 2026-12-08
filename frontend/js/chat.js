@@ -963,10 +963,14 @@ function openGroupInfoModal(groupContact) {
   });
 }
 
-function openTemporaryRoomTarget({ roomId, inviteToken } = {}) {
-  const token = inviteToken || getStoredInviteToken(roomId);
+function openTemporaryRoomTarget({ roomId, inviteToken, code } = {}) {
+  const token = inviteToken || (roomId ? getStoredInviteToken(roomId) : '');
   if (token) {
     navigateHash(`#/temp/${encodeURIComponent(token)}`);
+    return;
+  }
+  if (code) {
+    navigateHash(`#/temp-code/${encodeURIComponent(code)}`);
     return;
   }
   if (roomId) {
