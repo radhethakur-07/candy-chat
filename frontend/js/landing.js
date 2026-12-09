@@ -153,7 +153,7 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
                         </div>
                         <div class="showcase-conv-meta">
                           <div class="showcase-conv-name">Product Sprint</div>
-                          <div class="showcase-conv-sub">Kenji shared an update</div>
+                          <div class="showcase-conv-sub">Sherlin shared an update</div>
                         </div>
                       </div>
 
@@ -189,7 +189,7 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
 
                     <div class="landing-preview-body">
                       <div class="preview-msg is-in">
-                        <div class="showcase-sender">Kenji • Tokyo</div>
+                        <div class="showcase-sender">Sherlin • India</div>
                         <div class="preview-bubble">デザインレビューは午後3時に変更できますか？資料を更新しました。</div>
                         <div class="preview-ai-note">
                           <span class="preview-ai-tag">Japanese → English</span>
@@ -344,7 +344,7 @@ export function renderLandingView(root, { onOpenLogin, onOpenSignup, onOpenWorks
                 <div class="bento-horiz-specimen" aria-hidden="true">
                   <div class="specimen-filter-row">
                     <span class="specimen-pill is-active">${icon('search')} All</span>
-                    <span class="specimen-pill">From Kenji</span>
+                    <span class="specimen-pill">From Sherlin</span>
                     <span class="specimen-pill">Pinned</span>
                     <span class="specimen-pill">Media</span>
                   </div>
