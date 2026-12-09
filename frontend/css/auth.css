@@ -13,16 +13,20 @@
 .auth-split {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(440px, 1.06fr) minmax(420px, 1fr);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
   min-height: var(--vvh);
 }
 
-/* Left Visual Showcase Pane */
+/* Left Visual Showcase Pane — Distinct Cards, Zero Pills */
 .auth-editorial {
-  background: #D3DFDE;
-  background-image: linear-gradient(135deg, #D2DEDC 0%, #D4DFDE 55%, #D3DFDF 100%);
-  border-right: 1px solid var(--border);
-  padding: 0;
+  background-color: #F4F5FA;
+  background-image:
+    radial-gradient(circle at 14% 14%, rgba(255, 133, 94, 0.14) 0%, transparent 34%),
+    radial-gradient(circle at 86% 32%, rgba(127, 141, 255, 0.14) 0%, transparent 36%),
+    radial-gradient(circle at 24% 88%, rgba(125, 224, 184, 0.20) 0%, transparent 38%),
+    linear-gradient(155deg, #FAF8F2 0%, #F1F6FA 55%, #F2F0FA 100%);
+  border-right: 2px solid var(--border-ink);
+  padding: 28px clamp(20px, 3vw, 38px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -30,212 +34,546 @@
   overflow: hidden;
 }
 
-.auth-visual-img {
+.auth-editorial::before {
+  content: '';
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center;
-  display: block;
+  background-image: radial-gradient(rgba(23, 28, 36, 0.07) 1px, transparent 1px);
+  background-size: 20px 20px;
+  pointer-events: none;
 }
 
-.auth-editorial-inner {
+.auth-showcase {
   width: 100%;
-  max-width: 484px;
+  max-width: 520px;
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
-.auth-bento-tile {
-  background: var(--surface-main);
-  border: 1px solid var(--border);
-  border-radius: var(--bento-radius);
-  box-shadow: var(--shadow-sm);
-  padding: 22px;
+/* A. Top Promotional Card — Warm Butter Cream + Peach Coral */
+.promo-hero-card {
+  background: linear-gradient(140deg, #FFFDF5 0%, #FFF2D6 56%, #FFE1D4 100%);
+  border: 2px solid var(--border-ink);
+  border-radius: 24px 24px 24px 12px;
+  box-shadow: var(--shadow-pop-md);
+  padding: 20px 22px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-
-.auth-editorial-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 12px;
+  color: #171C24;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.auth-ed-brand {
+.promo-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-family: var(--font-heading);
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-heading);
+  align-self: flex-start;
 }
 
-.auth-ed-logo {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  object-fit: contain;
+.promo-logo-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 2px solid var(--border-ink);
+  box-shadow: var(--shadow-xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+}
+
+.promo-logo-img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
   display: block;
 }
 
-.auth-ed-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.auth-ed-title {
+.promo-brand-name {
   font-family: var(--font-heading);
-  font-size: clamp(26px, 2.8vw, 34px);
+  font-size: 15.5px;
   font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-  color: var(--text-heading);
+  letter-spacing: -0.02em;
+  color: #171C24;
 }
 
-.auth-ed-desc {
-  font-size: 14.5px;
-  line-height: 1.58;
-  color: var(--text-secondary);
-}
-
-/* Conversation Bento Vignette */
-.auth-ed-preview {
-  background: var(--surface-main);
-  border: 1px solid var(--border);
-  border-radius: var(--bento-radius);
-  box-shadow: var(--shadow-sm);
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
+.promo-hero-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 12px;
 }
 
-.auth-ed-msg {
+.promo-copy-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.promo-headline {
+  font-family: var(--font-heading);
+  font-size: clamp(24px, 2.5vw, 31px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  color: #171C24;
+}
+
+.promo-highlight-word {
+  position: relative;
+  display: inline-block;
+  font-family: var(--font-editorial);
+  font-weight: 700;
+  font-size: 1.24em;
+  line-height: 0.92;
+  letter-spacing: -0.005em;
+  color: #C43B19;
+  padding: 0 3px;
+}
+
+.promo-underline-svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 10px;
+  color: #EBB818;
+  pointer-events: none;
+}
+
+.promo-description {
+  font-size: 13.5px;
+  line-height: 1.54;
+  color: #3E2F28;
+  max-width: 37ch;
+}
+
+.promo-art-cluster {
+  width: 120px;
+  flex-shrink: 0;
+}
+
+.promo-art-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 3px 0 rgba(23, 28, 36, 0.14));
+}
+
+/* B. Chat Preview Card — Pastel Sky Blue + Periwinkle Tint */
+.chat-preview-card {
+  background: linear-gradient(148deg, #EAF1FF 0%, #DCE7FF 56%, #D2E6FF 100%);
+  border: 2px solid var(--border-ink);
+  border-radius: 22px;
+  box-shadow: var(--shadow-pop-md);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  color: #171C24;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.chat-preview-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-pop-lg);
+}
+
+.chat-preview-topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.preview-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: #FF9472;
+  border: 2px solid var(--border-ink);
+  color: #171C24;
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.preview-peer-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.preview-peer-name {
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 800;
+  color: #171C24;
+  line-height: 1.2;
+}
+
+.preview-peer-sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: #2D3C66;
+}
+
+.chat-preview-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preview-msg-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.preview-msg-group.is-incoming {
+  align-items: flex-start;
+}
+
+.preview-msg-group.is-outgoing {
+  align-items: flex-end;
+  margin-top: 2px;
+}
+
+.preview-translation-branch {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 7px;
+  padding-left: 4px;
+}
+
+.preview-branch-arrow {
+  color: #352DB3;
+  margin-top: 10px;
+  flex-shrink: 0;
+  transform: rotate(180deg);
+  display: inline-flex;
+}
+
+.preview-branch-arrow .icon-svg {
+  width: 15px;
+  height: 15px;
+}
+
+.preview-sender-tag {
+  font-family: var(--font-heading);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #2D3C66;
+  padding-left: 4px;
+}
+
+.preview-bubble {
+  max-width: 90%;
+  padding: 9px 13px;
+  border-radius: 15px;
+  border: 1.5px solid var(--border-ink);
+  box-shadow: 0 2px 0 rgba(23, 28, 36, 0.14);
+}
+
+.preview-translation-branch .preview-bubble {
+  max-width: 100%;
+}
+
+.preview-bubble.is-cream {
+  background: #FFFDF8;
+  border-bottom-left-radius: 5px;
+}
+
+.preview-bubble.is-translated {
+  background: #F6FAFF;
+  border-color: #7D94EC;
+  border-bottom-left-radius: 5px;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.auth-ed-msg.is-out {
-  align-items: flex-end;
+.preview-bubble.is-mint {
+  background: #D7F8E8;
+  border-color: #338B69;
+  border-bottom-right-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
-.auth-ed-author {
-  font-family: var(--font-heading);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-muted);
+.preview-bubble-text {
+  font-size: 13px;
+  line-height: 1.42;
+  color: #171C24;
+  font-weight: 500;
 }
 
-.auth-ed-bubble {
-  max-width: 90%;
-  padding: 9px 13px;
-  border-radius: 12px;
-  font-size: 13.5px;
-  line-height: 1.48;
-  border: 1px solid var(--bubble-in-border);
-  background: var(--surface-secondary);
-  color: var(--text-heading);
-}
-
-.auth-ed-msg.is-in .auth-ed-bubble {
-  border-bottom-left-radius: 4px;
-}
-
-.auth-ed-msg.is-out .auth-ed-bubble {
-  background: var(--bubble-out-bg);
-  border-color: var(--bubble-out-border);
-  border-bottom-right-radius: 4px;
-}
-
-.auth-ed-translation {
-  max-width: 90%;
-  padding: 8px 11px;
-  border-radius: var(--radius-sm);
-  background: var(--brand-soft);
-  border: 1px solid var(--brand-border);
-  font-size: 12.5px;
-  color: var(--text-main);
-}
-
-.auth-ed-translation span {
+.preview-lang-route {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   font-family: var(--font-heading);
   font-size: 11px;
-  font-weight: 700;
-  color: var(--brand-text);
-  margin-bottom: 2px;
+  font-weight: 800;
+  color: #2E29A8;
 }
 
-.auth-ed-translation .icon-svg {
+.preview-lang-route .icon-svg {
   width: 12px;
   height: 12px;
 }
 
-.auth-ed-meta {
-  font-size: 11px;
-  color: var(--text-muted);
+.preview-reply-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-heading);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #0D5D3F;
 }
 
-/* Bottom 2-Up Mini Bento Row */
-.auth-bento-mini-grid {
+.preview-reply-label .icon-svg {
+  width: 11px;
+  height: 11px;
+}
+
+.chat-preview-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 1px;
+}
+
+.preview-delivery-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 700;
+  color: #21305C;
+}
+
+.preview-delivery-meta .icon-svg {
+  width: 14px;
+  height: 14px;
+  color: #0E6B47;
+}
+
+/* C. Bottom 2-Up Distinct Feature Cards */
+.auth-showcase-features {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
-.auth-bento-mini {
-  background: var(--surface-main);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 15px;
+/* Card 3: Instant Messaging — Fresh Mint Green (Left copy + Right layered speech art) */
+.feature-messaging-card {
+  background: linear-gradient(145deg, #DFF9EC 0%, #BCEFD6 100%);
+  border: 2px solid var(--border-ink);
+  border-radius: 20px 20px 20px 8px;
+  box-shadow: var(--shadow-pop-sm);
+  padding: 15px 15px 15px 17px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px;
+  align-items: center;
+  gap: 8px;
+  color: #171C24;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.feature-messaging-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-pop-md);
+}
+
+.messaging-card-content {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  box-shadow: var(--shadow-xs);
 }
 
-.auth-mini-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-xs);
-  background: var(--brand-soft);
-  border: 1px solid var(--brand-border);
-  color: var(--brand-accent);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 3px;
-}
-
-.auth-mini-icon .icon-svg {
-  width: 15px;
-  height: 15px;
-}
-
-.auth-bento-mini strong {
+.messaging-card-title {
   font-family: var(--font-heading);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-heading);
+  font-size: 14px;
+  font-weight: 800;
+  color: #0D3D2B;
+  line-height: 1.22;
 }
 
-.auth-bento-mini span:last-child {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--text-secondary);
+.messaging-card-desc {
+  font-size: 11.8px;
+  line-height: 1.44;
+  color: #1A4E3B;
+}
+
+.messaging-card-art {
+  width: 74px;
+}
+
+.messaging-art-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 2px 0 rgba(23, 28, 36, 0.14));
+}
+
+/* Card 4: Verified Accounts — Soft Lavender Violet (Left shield seal + Right security copy) */
+.feature-verified-card {
+  background: linear-gradient(145deg, #EFEDFF 0%, #DAD6FF 100%);
+  border: 2px solid var(--border-ink);
+  border-radius: 20px 20px 8px 20px;
+  box-shadow: var(--shadow-pop-sm);
+  padding: 15px 17px 15px 13px;
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  color: #171C24;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.feature-verified-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-pop-md);
+}
+
+.verified-seal-wrap {
+  width: 68px;
+}
+
+.verified-art-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 2px 0 rgba(23, 28, 36, 0.14));
+}
+
+.verified-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.verified-card-title {
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 800;
+  color: #1D1A4B;
+  line-height: 1.22;
+}
+
+.verified-card-desc {
+  font-size: 11.8px;
+  line-height: 1.44;
+  color: #34306B;
+}
+
+/* Dark Theme Adaptation for All 4 Distinct Showcase Cards */
+[data-theme="dark"] .auth-editorial {
+  background-color: #121521;
+  background-image:
+    radial-gradient(circle at 14% 16%, rgba(255, 133, 94, 0.12) 0%, transparent 34%),
+    radial-gradient(circle at 86% 24%, rgba(126, 232, 190, 0.12) 0%, transparent 38%),
+    linear-gradient(155deg, #121521 0%, #151A29 55%, #19192D 100%);
+}
+
+[data-theme="dark"] .auth-editorial::before {
+  background-image: radial-gradient(rgba(247, 245, 238, 0.08) 1px, transparent 1px);
+}
+
+[data-theme="dark"] .promo-hero-card {
+  background: linear-gradient(140deg, #2B211E 0%, #271E22 58%, #2E2027 100%);
+  color: #F7F5EE;
+}
+
+[data-theme="dark"] .promo-brand-name,
+[data-theme="dark"] .promo-headline,
+[data-theme="dark"] .preview-peer-name,
+[data-theme="dark"] .messaging-card-title,
+[data-theme="dark"] .verified-card-title {
+  color: #F7F5EE;
+}
+
+[data-theme="dark"] .promo-highlight-word {
+  color: #FFA083;
+}
+
+[data-theme="dark"] .promo-underline-svg {
+  color: #FFE066;
+}
+
+[data-theme="dark"] .promo-description {
+  color: #E2CFC8;
+}
+
+[data-theme="dark"] .chat-preview-card {
+  background: linear-gradient(148deg, #172138 0%, #1A2642 100%);
+  color: #F7F5EE;
+}
+
+[data-theme="dark"] .preview-peer-sub,
+[data-theme="dark"] .preview-sender-tag,
+[data-theme="dark"] .preview-delivery-meta {
+  color: #BAC7EB;
+}
+
+[data-theme="dark"] .preview-branch-arrow,
+[data-theme="dark"] .preview-lang-route {
+  color: #B4C1FF;
+}
+
+[data-theme="dark"] .preview-bubble.is-cream {
+  background: #232A40;
+}
+
+[data-theme="dark"] .preview-bubble.is-translated {
+  background: #1D2847;
+  border-color: rgba(142, 165, 255, 0.48);
+}
+
+[data-theme="dark"] .preview-bubble.is-mint {
+  background: #16362B;
+  border-color: rgba(126, 232, 190, 0.46);
+}
+
+[data-theme="dark"] .preview-bubble-text {
+  color: #F3F5FA;
+}
+
+[data-theme="dark"] .preview-reply-label,
+[data-theme="dark"] .preview-delivery-meta .icon-svg {
+  color: #7EE8BE;
+}
+
+[data-theme="dark"] .feature-messaging-card {
+  background: linear-gradient(145deg, #132C23 0%, #16362B 100%);
+  color: #F7F5EE;
+}
+
+[data-theme="dark"] .messaging-card-desc {
+  color: #BFE2D3;
+}
+
+[data-theme="dark"] .feature-verified-card {
+  background: linear-gradient(145deg, #211E3B 0%, #262246 100%);
+  color: #F7F5EE;
+}
+
+[data-theme="dark"] .verified-card-desc {
+  color: #C9C5EB;
 }
 
 /* Right Authentication Form Pane — Candy Pop Maximalism */
@@ -456,21 +794,54 @@
 
 @media (max-width: 959px) {
   .auth-split {
-    grid-template-columns: 1fr;
-  }
-
-  .auth-editorial {
-    display: none;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
   }
 
   .auth-form-pane {
-    min-height: var(--vvh);
+    order: 1;
     background: var(--bg-main);
-    padding: 20px 16px 28px;
+    padding: 20px 16px 26px;
+  }
+
+  .auth-editorial {
+    order: 2;
+    display: flex;
+    border-right: none;
+    border-top: 2px solid var(--border-ink);
+    padding: 24px 16px 36px;
+  }
+
+  .auth-showcase {
+    max-width: 540px;
   }
 
   .auth-card {
     padding: 24px 20px;
+  }
+}
+
+@media (max-width: 520px) {
+  .promo-hero-card,
+  .chat-preview-card {
+    padding: 16px;
+    border-radius: 18px;
+  }
+
+  .promo-hero-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .promo-art-cluster {
+    display: none;
+  }
+
+  .auth-showcase-features {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview-bubble {
+    max-width: 100%;
   }
 }
 
@@ -483,6 +854,25 @@
   .otp-input {
     font-size: 20px;
     letter-spacing: 0.25em;
+  }
+
+  .auth-editorial {
+    padding: 18px 12px 28px;
+  }
+
+  .promo-headline {
+    font-size: 22px;
+  }
+
+  .feature-messaging-card,
+  .feature-verified-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .messaging-card-art,
+  .verified-seal-wrap {
+    width: 62px;
   }
 }
 

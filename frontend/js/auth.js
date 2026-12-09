@@ -3,6 +3,7 @@ import { authApi } from './api.js';
 import { state, setState, clearSessionStorage, navigateHash } from './state.js';
 import { icon } from './icons.js';
 import { escapeHtml, showToast, syncThemeToggleButtons } from './ui.js';
+import { renderAuthShowcase } from './auth-showcase.js';
 
 let countdownTimer = null;
 let showPassword = false;
@@ -141,13 +142,8 @@ export function renderAuthView(root, onAuthenticated) {
   root.innerHTML = `
     <main class="auth-page">
       <div class="auth-split">
-        <aside class="auth-editorial" aria-hidden="true">
-          <img
-            src="./assets/login-page.png"
-            alt=""
-            class="auth-visual-img"
-            decoding="sync"
-          />
+        <aside class="auth-editorial" aria-label="Candy Chat highlights">
+          ${renderAuthShowcase()}
         </aside>
 
         <section class="auth-form-pane">
